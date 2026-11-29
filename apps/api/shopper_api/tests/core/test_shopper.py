@@ -74,9 +74,11 @@ class FakeAgent:
         self.waits_to_be_stopped = waits_to_be_stopped
         self.stopped = threading.Event()
         self.purchase_history: PurchaseHistory | None = None
+        self.settings: ClaudeSettings | None = None
 
     def shop(self, shopping_list, settings, purchase_history, record_progress) -> ShoppingReport:
         self.account.calls.append("shop")
+        self.settings = settings
         self.purchase_history = purchase_history
         record_progress(ProgressEvent(ProgressKind.ACTIVITY, "Searching for Milk"))
         if self.waits_to_be_stopped:

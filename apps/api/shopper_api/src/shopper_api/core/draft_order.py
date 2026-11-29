@@ -31,10 +31,14 @@ class ShoppingReport:
             How the shop went overall, and anything a person should look at before ordering, in a few sentences.
         item_choices:
             One for each item of the shopping list, in the list's order.
+        delivery_slot:
+            The delivery slot that Claude booked, in words such as "Thursday 20 November, 10:00 to 11:00, £3.50". Empty
+            if it booked none.
     """
 
     summary: str
     item_choices: tuple[ItemChoice, ...]
+    delivery_slot: str = ""
 
 
 @dataclass(frozen=True)

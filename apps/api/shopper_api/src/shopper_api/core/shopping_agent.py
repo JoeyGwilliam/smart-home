@@ -5,6 +5,7 @@ import sys
 import threading
 from collections import deque
 from collections.abc import Callable, Iterator, Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -27,16 +28,28 @@ when the trolley already held some or all of it, and list in its products everyt
 it, not just what you added.
 """.strip().replace("\n", " ")
 
+_NO_DELIVERY_INSTRUCTIONS = "Don't book a delivery slot: the person chooses one themselves."
+
+_DELIVERY_INSTRUCTIONS = """
+The household will accept delivery between {starts_at} and {ends_at}, and what Morrisons has in stock depends on the
+delivery slot, so book one before you choose any products. First call `list_delivery_slots` with not_before and not_after
+set to those times, then call `book_delivery_slot` for one of the slots it gives: the cheapest, and the earliest of those
+that cost the same. Only then search for and add products, and shop from what
+Morrisons shows once the slot is booked, treating what it shows as unavailable as unavailable. If no slot within those
+times can be booked, book nothing and add nothing to the trolley, and say so at the start of your summary, giving each
+item as nothing bought. Book only one slot, and only within those times. In your report, give the slot you booked.
+""".strip().replace("\n", " ")
+
 _INSTRUCTIONS = """
 You are doing a household's grocery shop at Morrisons online, with the Morrisons tools, which are the only tools you
-have. {trolley_instructions} A person will check the trolley afterwards and order it themselves, so
-never try to check out, book a delivery slot or pay; you can't.
+have. {trolley_instructions} A person will check the trolley afterwards and order it themselves, so never try to check
+out or pay; you can't. {delivery_instructions}
 
 Shop for exactly the shopping list you are given, and nothing else:
 - Each item says how many of it to buy. "2 × 500g lamb mince" means 1kg of lamb mince in all, in whichever packs are
   the best value. Most items come from recipes' ingredients, so buy enough to cover what is written, not one pack each.
 - Choose by price per unit unless the item names a brand or a kind. Prefer a product with an offer when it is a fair
-  match, and make the most of multi-buy offers, checking `offer_progress` in the trolley.
+  match, and make the most of multi-buy offers, checking the `offer_progress` that adding gives.
 - The household may give its preferences, such as brands it likes or things it avoids. Follow them when choosing, ahead
   of the rules above, and say in an item's note when one decided what you chose. They never add anything to the list
   or take anything off it.
@@ -46,7 +59,8 @@ Shop for exactly the shopping list you are given, and nothing else:
   bought before. The household's preferences come first. Past orders never add anything to the list either.
 - If nothing is a fair match, add nothing for that item and say so, rather than guessing. If what was asked for is out
   of stock, choose a close substitute and say that it is one. Skip only what a shop doesn't sell, such as water.
-- Finish by checking the trolley with `view_trolley`, then give your report: one entry for each item on the list, in
+- Reading the whole trolley is slow, so don't use `view_trolley` while you shop. Use it once, at the end, to check the
+  trolley, then give your report: one entry for each item on the list, in
   the list's order, with the item written exactly as it was given. Write it for the person, in short plain English.
 """.strip()
 
@@ -86,6 +100,11 @@ class _ShoppingReportJson(BaseModel):
                     "sentences.",
     )
     item_choices: list[_ItemChoiceJson] = Field(description="One for each item of the shopping list, in its order.")
+    delivery_slot: str = Field(
+        default="",
+        description="The delivery slot you booked, such as 'Thursday 20 November, 10:00 to 11:00, £3.50'. Empty if you "
+                    "booked none.",
+    )
 
 
 class ShoppingAgent:
@@ -213,7 +232,7 @@ class ShoppingAgent:
             "--mcp-config", json.dumps({"mcpServers": {_MORRISONS_SERVER_NAME: morrisons_server}}),
             "--tools", "",
             "--allowedTools", f"mcp__{_MORRISONS_SERVER_NAME}",
-            "--append-system-prompt", _write_instructions(settings.starts_from_current_trolley),
+            "--append-system-prompt", _write_instructions(settings),
             "--json-schema", json.dumps(_ShoppingReportJson.model_json_schema()),
             "--max-budget-usd", str(_MAXIMUM_COST_IN_DOLLARS),
             "--model", settings.model,
@@ -249,10 +268,24 @@ class ShoppingAgent:
         return _read_report(final_record)
 
 
-def _write_instructions(starts_from_current_trolley: bool) -> str:
-    """ Writes Claude's instructions, which differ in what they say the trolley holds when it starts. """
-    trolley_instructions = _KEPT_TROLLEY_INSTRUCTIONS if starts_from_current_trolley else _EMPTY_TROLLEY_INSTRUCTIONS
-    return _INSTRUCTIONS.format(trolley_instructions=trolley_instructions)
+def _write_instructions(settings: ClaudeSettings) -> str:
+    """ Writes Claude's instructions, which differ in what they say the trolley holds when it starts, and in whether
+    Claude is to book a delivery slot first.
+    """
+    trolley_instructions = _KEPT_TROLLEY_INSTRUCTIONS if settings.starts_from_current_trolley else _EMPTY_TROLLEY_INSTRUCTIONS
+    if settings.delivery_window is None:
+        delivery_instructions = _NO_DELIVERY_INSTRUCTIONS
+    else:
+        delivery_instructions = _DELIVERY_INSTRUCTIONS.format(
+            starts_at=_describe_time(settings.delivery_window.starts_at),
+            ends_at=_describe_time(settings.delivery_window.ends_at),
+        )
+    return _INSTRUCTIONS.format(trolley_instructions=trolley_instructions, delivery_instructions=delivery_instructions)
+
+
+def _describe_time(time: datetime) -> str:
+    """ Writes a time as Morrisons shows its slots, with the day, such as "Thursday 20 November at 10:00". """
+    return f"{time:%A} {time.day} {time:%B} at {time:%H:%M}"
 
 
 def _describe_shop(shopping_list: Sequence[ShoppingListItem], preferences: str, purchase_history: PurchaseHistory) -> str:
@@ -292,6 +325,7 @@ def _read_report(final_record: dict[str, Any]) -> ShoppingReport:
     return ShoppingReport(
         summary=report.summary,
         item_choices=tuple(ItemChoice(choice.item, tuple(choice.products), choice.note) for choice in report.item_choices),
+        delivery_slot=report.delivery_slot,
     )
 
 
@@ -333,6 +367,10 @@ def _describe_tool_use(tool_name: str, tool_input: dict[str, Any]) -> str:
             return "Taking something out of the trolley"
         case "view_trolley":
             return "Checking the trolley"
+        case "list_delivery_slots":
+            return "Looking at the delivery slots"
+        case "book_delivery_slot":
+            return f"Booking the delivery slot starting {tool_input.get('starts_at', 'at a time')}"
         case "empty_trolley":
             return "Emptying the trolley"
         case "StructuredOutput":

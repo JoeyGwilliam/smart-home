@@ -17,21 +17,26 @@ import { Button } from '@/components/ui/button'
 import type { SaveOutcome } from '@/homeApi/homeApi'
 import { BasketPanel } from '@/pages/shoppingList/BasketPanel'
 import { MorrisonsOrderPanel } from '@/pages/shoppingList/MorrisonsOrderPanel'
+import { PresetsPanel } from '@/pages/shoppingList/PresetsPanel'
 import { RecipeTile } from '@/pages/shoppingList/RecipeTile'
 import type { Recipe } from '@/recipes/recipe'
 import { useRecipes } from '@/recipes/useRecipes'
 import { findRecipeLine, type Basket } from '@/shopping/basket'
 import { useBasket, useBasketActions } from '@/shopping/useBasket'
+import { usePresetActions, usePresets } from '@/shopping/usePresets'
 
 /**
  * Fills the home's shopping basket, like a kiosk: every recipe is a tile that adds one of it each time it is pressed,
- * and the basket beside them takes items of one's own too, and shows everything that it adds up to buying. Below them,
+ * and the basket beside them takes items of one's own too, and shows everything that it adds up to buying. The basket can
+ * be saved as a named preset, and a preset added to the basket again. Below them,
  * Claude can fill a Morrisons trolley with all of that, for a person to check out.
  */
 export function ShoppingListPage() {
   const recipesQuery = useRecipes()
   const basketQuery = useBasket()
   const actions = useBasketActions()
+  const presetsQuery = usePresets()
+  const presetActions = usePresetActions()
   const [hasChangeFailed, setHasChangeFailed] = useState(false)
   const [isConfirmingEmpty, setIsConfirmingEmpty] = useState(false)
 
@@ -76,7 +81,7 @@ export function ShoppingListPage() {
           />
         </section>
 
-        <div className="lg:sticky lg:top-4">
+        <div className="grid gap-6 lg:sticky lg:top-4">
           {basket ? (
             <BasketPanel
               basket={basket}
@@ -89,6 +94,15 @@ export function ShoppingListPage() {
             <UnavailableNotice title="Can't reach your basket" body="The shopping service isn't responding. Try again in a moment." onRetry={() => void basketQuery.refetch()} />
           ) : (
             <div className="h-64 animate-pulse rounded-4xl bg-field" aria-label="Loading the basket" />
+          )}
+          {basket && (
+            <PresetsPanel
+              presets={presetsQuery.data}
+              hasThingsInBasket={lineCount > 0}
+              onSave={presetActions.savePreset}
+              onLoad={actions.loadPreset}
+              onDelete={presetActions.deletePreset}
+            />
           )}
         </div>
       </div>

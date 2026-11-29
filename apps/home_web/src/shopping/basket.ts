@@ -52,6 +52,28 @@ export interface BasketAddition {
   recipe: BasketRecipe | null
 }
 
+/** A basket that was saved under a name, to be added to the basket again later, such as "Usual weekly shop". */
+export interface BasketPreset {
+  /** Unique identifier of the preset. */
+  id: string
+  name: string
+  /** Everything that was in the basket when it was saved, in order. Recipes are as they were then. */
+  lines: PresetLine[]
+}
+
+/** One thing that a preset holds. */
+export interface PresetLine {
+  /** The recipe's name, or the item itself. */
+  name: string
+  /** How many of the dish to buy for, or how many of the item to buy. */
+  quantity: number
+  /** The recipe that the line is for, as it was when the preset was saved, or null if it is an item to buy as it is. */
+  recipe: BasketRecipe | null
+}
+
+/** The longest that a preset's name can be, in characters. The shopping API allows the same. */
+export const MAXIMUM_PRESET_NAME_LENGTH = 60
+
 /**
  * Finds the line of the basket for a recipe.
  *

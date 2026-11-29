@@ -34,6 +34,32 @@ class TrolleyLine:
 
 
 @dataclass(frozen=True)
+class QuantityInTrolley:
+    """ How many of one product are in the trolley after it was changed. This is what adding or removing a product
+    answers with, rather than the whole trolley, which takes far longer to read and is read with `view_trolley`.
+
+    Attributes:
+        product_id:
+            Identifies the product, in the same way as `Product.id`.
+        name:
+            The full name of the product, or empty if it is no longer anywhere that it could be read from.
+        quantity:
+            How many of it are in the trolley now. Zero if none.
+        offer:
+            The offer on the product, as the website words it, such as "Buy 2 for £4". None if there is no offer.
+        offer_progress:
+            How close the trolley is to earning the offer, such as "1/2" for one of the two needed for "Buy 2 for £4".
+            None if the offer has no such steps, or there is no offer.
+    """
+
+    product_id: str
+    name: str
+    quantity: int
+    offer: str | None
+    offer_progress: str | None
+
+
+@dataclass(frozen=True)
 class Trolley:
     """ Everything in the shopping trolley, and what it adds up to. Nothing has been ordered.
 

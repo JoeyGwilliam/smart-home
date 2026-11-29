@@ -1,9 +1,11 @@
 import { sendToHomeApi } from '@/homeApi/homeApi'
-import type { Basket, BasketAddition, BasketLine } from '@/shopping/basket'
+import type { Basket, BasketAddition, BasketLine, BasketPreset } from '@/shopping/basket'
 
 // nginx.conf and vite.config.ts forward these to the shopping API.
 const BASKET_URL = '/api/shopping/basket'
 const LINES_URL = `${BASKET_URL}/lines`
+const PRESETS_URL = '/api/shopping/presets'
+const PREFERENCES_URL = '/api/shopping/preferences'
 
 /** The basket as the API sends it, which every request answers with. */
 interface BasketJson {
@@ -75,4 +77,72 @@ async function parseBasket(response: Response): Promise<Basket> {
     lines: basketJson.lines,
     shoppingList: basketJson.shopping_list.map((item) => ({ name: item.name, quantity: item.quantity, neededFor: item.needed_for })),
   }
+}
+
+/**
+ * Fetches every saved preset.
+ *
+ * @returns The presets, in alphabetical order of their names.
+ * @throws ApiUnavailableError If the API is unavailable.
+ */
+export async function getPresets(): Promise<BasketPreset[]> {
+  return (await sendToHomeApi('shopping', 'GET', PRESETS_URL)).json()
+}
+
+/**
+ * Saves the basket as it is now as a preset. A preset that already has the same name, ignoring capitals, is replaced.
+ *
+ * @param name What to call the preset.
+ * @returns Every preset as it now is.
+ * @throws RequestRefusedError If the API refuses it, which happens when the name is blank or too long, or the basket is
+ *   empty. The error says why.
+ * @throws ApiUnavailableError If the API is unavailable.
+ */
+export async function savePreset(name: string): Promise<BasketPreset[]> {
+  return (await sendToHomeApi('shopping', 'POST', PRESETS_URL, { name })).json()
+}
+
+/**
+ * Adds everything in a preset to the basket, so that what is already in the basket stays.
+ *
+ * @param presetId Identifier of the preset.
+ * @returns The basket as it now is.
+ * @throws RequestRefusedError If the preset has been deleted on another screen.
+ * @throws ApiUnavailableError If the API is unavailable.
+ */
+export async function loadPreset(presetId: string): Promise<Basket> {
+  return parseBasket(await sendToHomeApi('shopping', 'POST', `${PRESETS_URL}/${presetId}/load`))
+}
+
+/**
+ * Deletes a preset. Does nothing if there is no such preset.
+ *
+ * @param presetId Identifier of the preset.
+ * @returns Every preset as it now is.
+ * @throws ApiUnavailableError If the API is unavailable.
+ */
+export async function deletePreset(presetId: string): Promise<BasketPreset[]> {
+  return (await sendToHomeApi('shopping', 'DELETE', `${PRESETS_URL}/${presetId}`)).json()
+}
+
+/**
+ * Fetches how the household likes to shop, which every screen shares.
+ *
+ * @returns The household's own words, such as "Free-range eggs only", or an empty string if it has said nothing.
+ * @throws ApiUnavailableError If the API is unavailable.
+ */
+export async function getPreferences(): Promise<string> {
+  const { preferences } = await (await sendToHomeApi('shopping', 'GET', PREFERENCES_URL)).json()
+  return preferences
+}
+
+/**
+ * Replaces how the household likes to shop, for every screen.
+ *
+ * @param preferences The new text, which may be empty.
+ * @throws RequestRefusedError If the text is longer than `MAXIMUM_SHOPPER_PREFERENCES_LENGTH`.
+ * @throws ApiUnavailableError If the API is unavailable.
+ */
+export async function setPreferences(preferences: string): Promise<void> {
+  await sendToHomeApi('shopping', 'PUT', PREFERENCES_URL, { preferences })
 }

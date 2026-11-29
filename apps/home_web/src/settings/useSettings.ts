@@ -26,12 +26,22 @@ export interface Settings {
   shopperModel: ShopperModel
   /** How hard Claude thinks while it shops for the Morrisons orders this device generates. */
   shopperEffort: ShopperEffort
-  /** How the household likes to shop, which Claude follows for the Morrisons orders this device generates. */
+  /**
+   * How the household likes to shop, as this device remembered it from before preferences were kept on the server for
+   * every screen. It is copied there once and then emptied, and is never written otherwise.
+   */
   shopperPreferences: string
   /** How many of the household's latest Morrisons orders Claude learns from for the orders this device generates. */
   shopperPastOrderCount: number
   /** Whether the Morrisons orders this device generates keep what the trolley already holds, instead of emptying it. */
   shopperStartsFromCurrentTrolley: boolean
+  /**
+   * The earliest delivery time that the Morrisons orders this device generates book a slot for, as a local date and time
+   * such as "2026-11-20T10:00". Empty for no slot to be booked.
+   */
+  shopperDeliveryFrom: string
+  /** The latest time that the delivery may end, in the same form. Empty for no slot to be booked. */
+  shopperDeliveryUntil: string
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -45,6 +55,8 @@ const DEFAULT_SETTINGS: Settings = {
   shopperPreferences: '',
   shopperPastOrderCount: 5,
   shopperStartsFromCurrentTrolley: false,
+  shopperDeliveryFrom: '',
+  shopperDeliveryUntil: '',
 }
 
 const STORAGE_KEY = 'kiosk-viewer-settings'

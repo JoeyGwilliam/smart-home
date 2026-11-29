@@ -10,26 +10,31 @@ from playwright.async_api import Error as PlaywrightError
 from ..core.morrisons_error import MorrisonsError
 from ..core.morrisons_shop import MorrisonsShop
 from ..core.product import Product
-from ..core.trolley import Trolley
+from ..core.trolley import QuantityInTrolley, Trolley
+from .delivery_slot_schema import DeliverySlotSchema, parse_local_time
 
 _READS_ONLY = ToolAnnotations(readOnlyHint=True)
 
 _INSTRUCTIONS = """
 These tools shop at the Morrisons online grocery shop for a household in Bristol, by filling a trolley.
 
-You can search for products, look at offers, and add things to or take things out of the trolley. You cannot check
-out, book a delivery slot or pay, and nothing here ever places an order: a person reviews the trolley and orders it
+You can search for products, look at offers, add things to or take things out of the trolley, and book a delivery slot
+for it. You cannot check out or pay, and nothing here ever places an order: a person reviews the trolley and orders it
 themselves.
+
+Stock depends on the delivery slot, because Morrisons shows what it can deliver to the address at that time. So when a
+slot is wanted, use `list_delivery_slots` and `book_delivery_slot` first, and only then search for and choose products.
 
 How to shop well:
 - Search for each thing with the plain words a shopper would use, such as "semi skimmed milk" or "lamb mince". Look at
   several results before choosing, and compare `price_per_unit` rather than `price` when pack sizes differ.
 - Prefer products that have an `offer`, when they are what was asked for. Say so when an offer influenced your choice.
-- A multi-buy offer such as "Buy 2 for £4" only saves money if enough are bought. After adding, check the trolley line's
+- A multi-buy offer such as "Buy 2 for £4" only saves money if enough are bought. Adding answers with the product's
   `offer_progress`: "1/2" means one more is needed to earn it.
 - A product's `id` can only be added to the trolley after it has been found by a search or offer list, and only for a
   while, so add soon after searching.
-- Use `view_trolley` to check your work. The trolley has a minimum spend; `shortfall_to_minimum_spend` says how far
+- Adding and removing answer with only that product's quantity, which is quick. Reading the whole trolley is slow, and
+  slower the more it holds, so use `view_trolley` just once, when you have finished, to check your work. The trolley has a minimum spend; `shortfall_to_minimum_spend` says how far
   short it is.
 """.strip()
 
@@ -59,7 +64,8 @@ def create_server(shop: MorrisonsShop, lifespan: Callable[[MCPServer], AbstractA
     """ Makes an MCP server that lets an agent shop at Morrisons through `shop`.
 
     It offers exactly these tools: `search_products`, `list_products_in_offer`, `list_featured_offers`,
-    `add_to_trolley`, `remove_from_trolley`, `view_trolley` and `empty_trolley`. None of them can order anything.
+    `add_to_trolley`, `remove_from_trolley`, `view_trolley`, `list_delivery_slots`, `book_delivery_slot` and
+    `empty_trolley`. None of them can order anything.
 
     Args:
         shop:
@@ -116,9 +122,9 @@ def create_server(shop: MorrisonsShop, lifespan: Callable[[MCPServer], AbstractA
 
     @server.tool()
     @_tell_agent_about_failures
-    async def add_to_trolley(product_id: str, quantity: int = 1) -> Trolley:
-        """ Puts more of a product in the trolley, and returns the trolley as it is afterwards. Nothing is ordered.
-        Fails if the shop limits how many of the product can be bought.
+    async def add_to_trolley(product_id: str, quantity: int = 1) -> QuantityInTrolley:
+        """ Puts more of a product in the trolley, and returns how many of it are in the trolley now, with any progress
+        towards its offer. Nothing is ordered. To see the whole trolley, use `view_trolley`, which is slow. Fails if the shop limits how many of the product can be bought.
 
         Args:
             product_id:
@@ -130,9 +136,9 @@ def create_server(shop: MorrisonsShop, lifespan: Callable[[MCPServer], AbstractA
 
     @server.tool()
     @_tell_agent_about_failures
-    async def remove_from_trolley(product_id: str, quantity: int | None = None) -> Trolley:
-        """ Takes some or all of a product out of the trolley, and returns the trolley as it is afterwards. Does
-        nothing if the product isn't in the trolley.
+    async def remove_from_trolley(product_id: str, quantity: int | None = None) -> QuantityInTrolley:
+        """ Takes some or all of a product out of the trolley, and returns how many of it are left. Does nothing if
+        the product isn't in the trolley.
 
         Args:
             product_id:
@@ -149,6 +155,38 @@ def create_server(shop: MorrisonsShop, lifespan: Callable[[MCPServer], AbstractA
         total, and how far the total is from the minimum spend.
         """
         return await shop.view_trolley()
+
+    @server.tool(annotations=_READS_ONLY)
+    @_tell_agent_about_failures
+    async def list_delivery_slots(not_before: str | None = None, not_after: str | None = None) -> list[DeliverySlotSchema]:
+        """ Lists the delivery slots that can be booked at Morrisons for the household's address, soonest first, each
+        with its start and end and its price. Which products are in stock depends on the slot, so book one before
+        choosing products. Gives none if no slot fits.
+
+        Args:
+            not_before:
+                Only slots that start at or after this, such as "2026-11-20T10:00:00". Leave out for no limit.
+            not_after:
+                Only slots that end at or before this, in the same form. Leave out for no limit.
+        """
+        slots = await shop.list_delivery_slots(
+            parse_local_time(not_before) if not_before else None,
+            parse_local_time(not_after) if not_after else None,
+        )
+        return [DeliverySlotSchema.from_slot(slot) for slot in slots]
+
+    @server.tool()
+    @_tell_agent_about_failures
+    async def book_delivery_slot(starts_at: str) -> DeliverySlotSchema:
+        """ Books the trolley into a delivery slot, replacing any slot it was booked into. Morrisons then shows what is
+        available for that slot, which can differ from before. Nothing is ordered or paid for: a person does that.
+        Fails if the slot is no longer available.
+
+        Args:
+            starts_at:
+                The `starts_at` of a slot from `list_delivery_slots`, such as "2026-11-20T10:00:00".
+        """
+        return DeliverySlotSchema.from_slot(await shop.book_delivery_slot(parse_local_time(starts_at)))
 
     @server.tool()
     @_tell_agent_about_failures

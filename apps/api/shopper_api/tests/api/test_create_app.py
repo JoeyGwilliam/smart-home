@@ -1,10 +1,13 @@
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from shopper_api.api.create_app import create_app
+from shopper_api.core.delivery_window import DeliveryWindow
 from shopper_api.core.shopper import Shopper
 from tests.core.test_shopper import MILK, FakeAccount, FakeAgent
 
@@ -89,6 +92,46 @@ def test_reads_five_past_orders_when_trip_names_no_number(tmp_path: Path) -> Non
 
     wait_until_idle(client)
     assert account.calls[0] == "read_purchase_history(5)"
+
+
+def test_asks_claude_to_deliver_within_the_window_when_trip_has_one(tmp_path: Path) -> None:
+    account = FakeAccount()
+    agent = FakeAgent(account)
+    client = TestClient(create_app(Shopper(lambda: (MILK,), account, agent, tmp_path / "status.json")))
+
+    client.post("/trip", json={"deliver_from": "2026-11-20T10:00", "deliver_until": "2026-11-20T14:00"})
+
+    wait_until_idle(client)
+    assert agent.settings.delivery_window == DeliveryWindow(datetime(2026, 11, 20, 10, 0), datetime(2026, 11, 20, 14, 0))
+
+
+def test_asks_claude_to_book_no_slot_when_trip_has_no_window(tmp_path: Path) -> None:
+    account = FakeAccount()
+    agent = FakeAgent(account)
+    client = TestClient(create_app(Shopper(lambda: (MILK,), account, agent, tmp_path / "status.json")))
+
+    client.post("/trip", json={})
+
+    wait_until_idle(client)
+    assert agent.settings.delivery_window is None
+
+
+@pytest.mark.parametrize(
+    "window",
+    [
+        {"deliver_from": "2026-11-20T10:00"},
+        {"deliver_until": "2026-11-20T14:00"},
+        {"deliver_from": "2026-11-20T14:00", "deliver_until": "2026-11-20T10:00"},
+        {"deliver_from": "2026-11-20T10:00", "deliver_until": "2026-11-20T10:00"},
+        {"deliver_from": "2026-11-20T10:00Z", "deliver_until": "2026-11-20T14:00Z"},
+    ],
+)
+def test_returns_422_when_delivery_window_is_not_whole_and_forward(tmp_path: Path, window: dict[str, str]) -> None:
+    client = create_client(tmp_path)
+
+    response = client.post("/trip", json=window)
+
+    assert response.status_code == 422
 
 
 def test_returns_422_when_past_order_count_is_more_than_twenty(tmp_path: Path) -> None:

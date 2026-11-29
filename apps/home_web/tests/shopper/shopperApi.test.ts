@@ -17,6 +17,7 @@ test('converts the status from the API format, with amounts as numbers of pounds
       draft_order: {
         summary: 'All found.',
         item_choices: [{ item: 'Milk', products: ['1 × Morrisons Milk 2L'], note: 'Cheapest.' }],
+        delivery_slot: 'Friday 20 November, 10:00 to 11:00, £3.50',
         trolley: {
           lines: [{ name: 'Morrisons Milk 2L', quantity: 1, price: '1.55', offer: null }],
           total: '1.55',
@@ -41,6 +42,7 @@ test('converts the status from the API format, with amounts as numbers of pounds
       draftOrder: {
         summary: 'All found.',
         itemChoices: [{ item: 'Milk', products: ['1 × Morrisons Milk 2L'], note: 'Cheapest.' }],
+        deliverySlot: 'Friday 20 November, 10:00 to 11:00, £3.50',
         trolley: {
           lines: [{ name: 'Morrisons Milk 2L', quantity: 1, price: 1.55, offer: null }],
           total: 1.55,
@@ -62,6 +64,7 @@ test('posts the chosen model, effort, preferences and number of past orders when
     preferences: 'Organic milk',
     pastOrderCount: 10,
     startsFromCurrentTrolley: true,
+    deliveryWindow: null,
   })
 
   const [url, request] = fetch.mock.calls[0]
@@ -74,6 +77,41 @@ test('posts the chosen model, effort, preferences and number of past orders when
     past_order_count: 10,
     starts_from_current_trolley: true,
   })
+})
+
+test('posts the delivery times when generating an order that is to book a slot', async () => {
+  const fetch = vi.fn().mockResolvedValue(Response.json(null, { status: 202 }))
+  vi.stubGlobal('fetch', fetch)
+
+  await generateOrder({
+    model: 'sonnet',
+    effort: 'medium',
+    preferences: '',
+    pastOrderCount: 5,
+    startsFromCurrentTrolley: false,
+    deliveryWindow: { from: '2026-11-20T10:00', until: '2026-11-20T14:00' },
+  })
+
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({
+    deliver_from: '2026-11-20T10:00',
+    deliver_until: '2026-11-20T14:00',
+  })
+})
+
+test('posts no delivery times when generating an order that is to book no slot', async () => {
+  const fetch = vi.fn().mockResolvedValue(Response.json(null, { status: 202 }))
+  vi.stubGlobal('fetch', fetch)
+
+  await generateOrder({
+    model: 'sonnet',
+    effort: 'medium',
+    preferences: '',
+    pastOrderCount: 5,
+    startsFromCurrentTrolley: false,
+    deliveryWindow: null,
+  })
+
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).not.toHaveProperty('deliver_from')
 })
 
 test('posts to the stop address when stopping an order being generated', async () => {

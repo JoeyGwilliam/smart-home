@@ -216,6 +216,8 @@ class Shopper:
             self._record_unless_stopped("Emptying the Morrisons trolley")
             self._account.empty_trolley()
 
+        if claude_settings.delivery_window:
+            self._record_unless_stopped("Claude will book a delivery slot first, then shop from what it can then see")
         self._record_unless_stopped("Claude is shopping")
         report = self._agent.shop(shopping_list, claude_settings, purchase_history, self._record)
 

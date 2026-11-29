@@ -1,7 +1,8 @@
 from dataclasses import dataclass, replace
-from uuid import UUID
+from uuid import UUID, uuid7
 
 from .basket_line import BasketLine
+from .basket_preset import BasketPreset
 
 
 @dataclass(frozen=True)
@@ -52,6 +53,23 @@ class Basket:
                 merged_line = replace(addition, quantity=line.quantity + addition.quantity, id=line.id)
                 return self._with_line_replaced(line.id, merged_line)
         return Basket(self.lines + (addition,))
+
+    def add_preset(self, preset: BasketPreset) -> Basket:
+        """ Adds everything in a preset to the basket, as if each of its lines had been added by hand: for something the
+        basket already has, that line's quantity grows, rather than the basket holding it twice.
+
+        Args:
+            preset:
+                The preset to add.
+
+        Returns:
+            The basket with the preset's lines added.
+        """
+        basket = self
+        for line in preset.lines:
+            # Each line is added as a new one, so that the preset's own identifiers are never shared with the basket.
+            basket = basket.add(replace(line, id=uuid7()))
+        return basket
 
     def change_quantity(self, line_id: UUID, quantity_change: int) -> Basket:
         """ Raises or lowers the quantity of one line. A line whose quantity falls to 0 or below is taken out. Does

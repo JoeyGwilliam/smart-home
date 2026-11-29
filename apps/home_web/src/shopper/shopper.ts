@@ -10,7 +10,7 @@ export type ShopperModel = Exclude<ClaudeModel, 'default'>
 /** How hard Claude thinks while it shops. The shopper always names one, so there is no "default". */
 export type ShopperEffort = Exclude<ClaudeEffort, 'default'>
 
-/** The longest that the household's shopping preferences can be, in characters. The shopper API allows the same. */
+/** The longest that the household's shopping preferences can be, in characters. The shopping API, which keeps them, and the shopper API allow the same. */
 export const MAXIMUM_SHOPPER_PREFERENCES_LENGTH = 2000
 
 /** How Claude should shop. */
@@ -32,6 +32,39 @@ export interface ShopperSettings {
    * trolley being emptied first.
    */
   startsFromCurrentTrolley: boolean
+  /**
+   * When the household will accept delivery. Claude books a delivery slot within it before choosing any products, so that
+   * it shops from what Morrisons can deliver then. Null to book no slot.
+   */
+  deliveryWindow: DeliveryWindow | null
+}
+
+/**
+ * Times between which a delivery is acceptable, each as a local date and time in the form a date-time input gives, such
+ * as "2026-11-20T10:00".
+ */
+export interface DeliveryWindow {
+  /** The earliest that a delivery may begin. */
+  from: string
+  /** The latest that a delivery may end. */
+  until: string
+}
+
+/**
+ * Says what is wrong with a delivery window that a person has typed, so that they can put it right.
+ *
+ * @param from The earliest acceptable delivery time, or an empty string if none has been chosen.
+ * @param until The latest acceptable delivery time, or an empty string if none has been chosen.
+ * @param now The current time.
+ * @returns What is wrong, in words for the person, or null if the window is fine. Choosing neither time is fine, and
+ * means that no slot is booked.
+ */
+export function findDeliveryWindowProblem(from: string, until: string, now: Date): string | null {
+  if (!from && !until) return null
+  if (!from || !until) return 'Choose both a start and an end for the delivery times, or clear both.'
+  if (new Date(until) <= new Date(from)) return 'The delivery times must end after they start.'
+  if (new Date(until) <= now) return 'The delivery times have already passed.'
+  return null
 }
 
 /** Where a shop starts from, with the name to show for each. The value is what `startsFromCurrentTrolley` is when chosen. */
@@ -110,6 +143,8 @@ export interface DraftOrder {
   summary: string
   /** What Claude chose for each item of the shopping list, in the list's order. */
   itemChoices: ItemChoice[]
+  /** The delivery slot that Claude booked, in words such as "Thursday 20 November, 10:00 to 11:00". Empty if it booked none. */
+  deliverySlot: string
   /** What the trolley actually holds, as read from Morrisons. This, not what Claude says, is what would be ordered. */
   trolley: Trolley
 }

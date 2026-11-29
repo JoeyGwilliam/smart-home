@@ -6,9 +6,16 @@ SHOP_HOST = "groceries.morrisons.com"
 
 # Words that, as a whole part of a path, mean the request belongs to checking out or paying. Nothing this server does
 # needs any of them, so it never lets one through, whatever the method.
-_ORDERING_PATH_PARTS = frozenset({"checkout", "order", "orders", "payment", "payments", "slots", "slot-booking"})
+_ORDERING_PATH_PARTS = frozenset({"checkout", "order", "orders", "payment", "payments"})
 
 _READ_ONLY_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+# The website's own requests about delivery slots, which is where booking one is done. Booking holds a time for the
+# trolley and can be changed until the order is placed: it neither places the order nor pays for it. Any request with a
+# checking-out or paying part to its path is still refused first. Even listing the slots is a POST, to
+# `/api/ecomslots/v2/slots`. The request that books one hasn't been seen, so the whole of this part of its API is let
+# through, rather than a list of known requests.
+_SLOT_API_PATH_PATTERN = re.compile(r"^/api/[\w-]*slot[\w-]*/")
 
 # The only requests to the shop that use a method other than a read-only one, as (method, path). Each is for the
 # trolley, for choosing where to deliver to, for asking for the details of products (which the website does with a
@@ -37,7 +44,8 @@ def is_request_allowed(method: str, url: str, body: str | None = None) -> bool:
 
     Requests to any website other than the shop are always allowed, as they can't place an order. Requests to the shop
     are allowed if they only read, or if they are one of a short list of known changes to the trolley and delivery
-    location. Anything to do with checking out or paying is refused.
+    location, or if they are about delivery slots, which is how one is booked. Anything to do with checking out or
+    paying is refused.
 
     Args:
         method:
@@ -63,7 +71,8 @@ def is_request_allowed(method: str, url: str, body: str | None = None) -> bool:
         return True
     if (method, path) == ("POST", _GRAPHQL_PATH):
         return _is_graphql_query(body)
-    return (method, path) in _ALLOWED_NON_READ_ONLY_REQUESTS
+    is_about_slots = _SLOT_API_PATH_PATTERN.match(f"{path.lower()}/") is not None
+    return (method, path) in _ALLOWED_NON_READ_ONLY_REQUESTS or is_about_slots
 
 
 def _is_about_ordering(url: str) -> bool:

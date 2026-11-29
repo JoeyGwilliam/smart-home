@@ -1,10 +1,12 @@
 import json
+from datetime import datetime
 from pathlib import Path
 
 import pytest
 from morrisons_mcp.core.purchase_history import PastPurchase, PurchaseHistory
 
 from shopper_api.core.claude_settings import ClaudeEffort, ClaudeModel, ClaudeSettings
+from shopper_api.core.delivery_window import DeliveryWindow
 from shopper_api.core.draft_order import ItemChoice, ShoppingReport
 from shopper_api.core.progress_event import ProgressEvent, ProgressKind
 from shopper_api.core.shopping_agent import ShoppingAgent
@@ -141,6 +143,47 @@ def test_tells_claude_trolley_is_empty_when_not_starting_from_current_trolley(tm
     instructions = call["arguments"][call["arguments"].index("--append-system-prompt") + 1]
     assert "has been emptied" in instructions
     assert "must keep it" not in instructions
+
+
+def test_tells_claude_to_book_a_slot_in_the_window_before_shopping_when_settings_have_one(tmp_path: Path) -> None:
+    agent = ShoppingAgent(tmp_path, claude_command=create_fake_claude(tmp_path, [FINISHED_WITH_MILK_REPORT]))
+    window = DeliveryWindow(datetime(2026, 11, 20, 10, 0), datetime(2026, 11, 20, 14, 0))
+
+    agent.shop([MILK], ClaudeSettings(delivery_window=window), NO_PURCHASE_HISTORY, lambda event: None)
+
+    [call] = read_fake_claude_calls(tmp_path)
+    instructions = call["arguments"][call["arguments"].index("--append-system-prompt") + 1]
+    assert "between Friday 20 November at 10:00 and Friday 20 November at 14:00" in instructions
+    assert "book_delivery_slot" in instructions
+    assert "Don't book a delivery slot" not in instructions
+
+
+def test_tells_claude_not_to_book_a_slot_when_settings_have_no_window(tmp_path: Path) -> None:
+    shop_with_fake_claude(tmp_path, [FINISHED_WITH_MILK_REPORT])
+
+    [call] = read_fake_claude_calls(tmp_path)
+    instructions = call["arguments"][call["arguments"].index("--append-system-prompt") + 1]
+    assert "Don't book a delivery slot" in instructions
+    assert "book_delivery_slot" not in instructions
+
+
+def test_returns_the_booked_slot_when_claude_reports_one(tmp_path: Path) -> None:
+    report_json = {**MILK_REPORT_JSON, "delivery_slot": "Friday 20 November, 10:00 to 11:00, £3.50"}
+
+    report, _ = shop_with_fake_claude(tmp_path, [{"type": "result", "is_error": False, "structured_output": report_json}])
+
+    assert report.delivery_slot == "Friday 20 November, 10:00 to 11:00, £3.50"
+
+
+def test_records_activity_naming_slot_when_claude_books_one(tmp_path: Path) -> None:
+    tool_use = {
+        "type": "tool_use", "name": "mcp__morrisons__book_delivery_slot", "input": {"starts_at": "2026-11-20T10:00:00"},
+    }
+    records = [{"type": "assistant", "message": {"content": [tool_use]}}, FINISHED_WITH_MILK_REPORT]
+
+    _, events = shop_with_fake_claude(tmp_path, records)
+
+    assert events == [ProgressEvent(ProgressKind.ACTIVITY, "Booking the delivery slot starting 2026-11-20T10:00:00")]
 
 
 def test_gives_claude_preferences_after_shopping_list_when_settings_have_them(tmp_path: Path) -> None:

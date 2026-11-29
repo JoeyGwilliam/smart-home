@@ -10,8 +10,12 @@ const CHILLI_JSON = { id: 'chilli', name: 'Chilli', ingredients: ['Beans', 'Rice
  * Answers the recipes API with the given recipes, getting the basket with the given basket, every change to the basket
  * with an empty one, and the shopper with one that has never shopped.
  */
-function stubApi({ recipesJson, basketJson }: { recipesJson: object[]; basketJson: object }) {
+function stubApi({ recipesJson, basketJson, presetsJson = [] }: { recipesJson: object[]; basketJson: object; presetsJson?: object[] }) {
   const fetch = vi.fn().mockImplementation((url: string, request?: RequestInit) => {
+    if (url === '/api/shopping/presets') return Promise.resolve(Response.json(presetsJson))
+    if (url.startsWith('/api/shopping/presets/') && request?.method === 'POST') return Promise.resolve(Response.json({ lines: [], shopping_list: [] }))
+    if (url.startsWith('/api/shopping/presets/')) return Promise.resolve(Response.json([]))
+    if (url === '/api/shopping/preferences') return Promise.resolve(Response.json({ preferences: '' }))
     if (url.startsWith('/api/recipes')) return Promise.resolve(Response.json(recipesJson))
     if (url.startsWith('/api/shopper')) return Promise.resolve(Response.json({ state: 'idle', is_logged_in: false, login_failure: null, trip: null }))
     if (request?.method === 'GET') return Promise.resolve(Response.json(basketJson))
@@ -115,4 +119,57 @@ test('explains the problem when the shopping API cannot be reached', async () =>
   renderPage()
 
   expect(await screen.findByRole('heading', { name: "Can't reach your basket" })).toBeInTheDocument()
+})
+
+const WEEKLY_SHOP_JSON = { id: 'preset-1', name: 'Weekly shop', lines: [{ name: 'Milk', quantity: 2, recipe: null }] }
+const MILK_BASKET_JSON = { lines: [{ id: 'line-1', name: 'Milk', quantity: 2, recipe: null }], shopping_list: [] }
+
+test('saves the basket under the name that was typed when Save is pressed', async () => {
+  const fetch = stubApi({ recipesJson: [], basketJson: MILK_BASKET_JSON })
+  const user = renderPage()
+
+  await user.type(await screen.findByLabelText('Preset name'), 'Weekly shop')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  const postRequest = fetch.mock.calls.find(([url, request]) => url === '/api/shopping/presets' && request?.method === 'POST')
+  expect(JSON.parse(postRequest![1].body)).toEqual({ name: 'Weekly shop' })
+})
+
+test('cannot save a preset when the basket is empty', async () => {
+  stubApi({ recipesJson: [], basketJson: { lines: [], shopping_list: [] } })
+  const user = renderPage()
+
+  await user.type(await screen.findByLabelText('Preset name'), 'Weekly shop')
+
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+})
+
+test('lists the saved presets with how many things each holds', async () => {
+  stubApi({ recipesJson: [], basketJson: MILK_BASKET_JSON, presetsJson: [WEEKLY_SHOP_JSON] })
+  renderPage()
+
+  const presets = await screen.findByRole('list', { name: 'Saved presets' })
+
+  expect(presets).toHaveTextContent('Weekly shop')
+  expect(presets).toHaveTextContent('1 thing')
+})
+
+test('adds the preset to the basket when its Add button is pressed', async () => {
+  const fetch = stubApi({ recipesJson: [], basketJson: MILK_BASKET_JSON, presetsJson: [WEEKLY_SHOP_JSON] })
+  const user = renderPage()
+
+  await user.click(await screen.findByRole('button', { name: 'Add Weekly shop to the basket' }))
+
+  const postRequest = fetch.mock.calls.find(([url]) => url === '/api/shopping/presets/preset-1/load')
+  expect(postRequest?.[1].method).toBe('POST')
+})
+
+test('deletes the preset when its delete button is pressed', async () => {
+  const fetch = stubApi({ recipesJson: [], basketJson: MILK_BASKET_JSON, presetsJson: [WEEKLY_SHOP_JSON] })
+  const user = renderPage()
+
+  await user.click(await screen.findByRole('button', { name: 'Delete Weekly shop' }))
+
+  const deleteRequest = fetch.mock.calls.find(([url, request]) => url === '/api/shopping/presets/preset-1' && request?.method === 'DELETE')
+  expect(deleteRequest).toBeDefined()
 })

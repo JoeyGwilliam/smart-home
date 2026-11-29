@@ -2,7 +2,7 @@
 
 An [MCP](https://modelcontextprotocol.io) server that lets a Claude agent shop at
 [groceries.morrisons.com](https://groceries.morrisons.com): search for products, see offers, and fill or empty a
-trolley. **It cannot order anything.** A person reviews the trolley and checks out themselves.
+trolley, and book a delivery slot for it. **It cannot order or pay for anything.** A person reviews the trolley and checks out themselves.
 
 See [PLAN.md](PLAN.md) for how it is meant to be used by the shopping list page.
 
@@ -13,19 +13,22 @@ See [PLAN.md](PLAN.md) for how it is meant to be used by the shopping list page.
 | `search_products`        | Searches by plain words, optionally only products on offer. Gives price, size, price per unit, offer, rating. |
 | `list_products_in_offer` | Lists every product in one offer, such as all the milks in "Buy 2 for £4".                     |
 | `list_featured_offers`   | Lists what Morrisons is promoting on its offers page.                                          |
-| `add_to_trolley`         | Adds a product, found by a recent search, and returns the trolley.                             |
-| `remove_from_trolley`    | Takes some or all of a product out, and returns the trolley.                                   |
+| `add_to_trolley`         | Adds a product, found by a recent search, and answers with how many are in the trolley and any offer progress.                            |
+| `remove_from_trolley`    | Takes some or all of a product out, and answers with how many are left.                                  |
 | `view_trolley`           | Lines with quantities, offers and multi-buy progress (`1/2`), savings, total and shortfall to the £25 minimum spend. |
+| `list_delivery_slots`    | Lists the delivery slots on offer for the address, with start, end, price and whether each can be booked. |
+| `book_delivery_slot`     | Books the trolley into the slot that starts at a given time. Morrisons' stock depends on the slot, so book before choosing products. |
 | `empty_trolley`          | Starts afresh.                                                                                 |
 
 ## Why it can't order
 
 Three independent layers, so that no single mistake could place an order:
 
-1. **No tool exists** for checking out, booking a slot or paying.
+1. **No tool exists** for checking out or paying. Booking a slot only holds a time for the trolley.
 2. **The browser itself is guarded.** `core/ordering_guard.py` decides on every request the browser makes. Anything
-   with `checkout`, `orders`, `payment` or `slots` in its path is refused, and so is any request that changes something
-   unless it is on a short allow-list (the trolley, the delivery location, the site's own analytics). GraphQL requests
+   with `checkout`, `order(s)` or `payment(s)` in its path is refused, and so is any request that changes something
+   unless it is on a short allow-list (the trolley, the delivery location, the site's own analytics) or is under
+   `/api/...slot...`, which is where slots are listed and booked. GraphQL requests
    are only let through if they are queries, never mutations. A refused request is logged as a warning on stderr.
 3. **A person orders.** The agent is told it can't, and nothing in the trolley is paid for until someone does it at
    Morrisons.
@@ -97,6 +100,13 @@ Everything that knows what the website's markup looks like is in `core/product_c
 
 ## Known limits
 
+- **Choosing a slot has not been tried against the live website.** Listing slots has: `MorrisonsShop` reads the grid at
+  `/delivery/home/slots` (a column for each day, a row for each time, cells marked `selectable-slot`,
+  `unavailable-slot` or `ordered-slot`), a week at a time, and the page gets its slots with a `POST` to
+  `/api/ecomslots/v2/slots`, which the guard lets through with the rest of `/api/...slot...`. What happens when a cell is
+  pressed was not watched, because that books a real slot, so how a booked cell shows itself (`is_selected` in
+  `core/slot_button.py`) and the request that books it are guesses. If booking is refused, a `Blocked ... as it could
+  place an order` warning names the request; if it isn't under `/api/...slot...`, add it to the allow-list on purpose.
 - **Product detail pages (`/products/...`) can't be read.** Morrisons' CDN returns `403` to a headless browser for those
   pages (it works in a visible one, and in `curl`), while search, offers and the trolley are fine. Search results already
   give the price, size, unit price, offer and rating, but not ingredients, allergens or nutrition. This server does not

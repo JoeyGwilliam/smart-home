@@ -2,6 +2,7 @@ from uuid import uuid7
 
 from shopping_api.core.basket import Basket, ShoppingListItem
 from shopping_api.core.basket_line import BasketLine, BasketRecipe
+from shopping_api.core.basket_preset import BasketPreset
 
 
 def test_appends_line_when_adding_something_new() -> None:
@@ -88,3 +89,23 @@ def test_buys_together_when_recipes_and_items_ask_for_the_same_thing() -> None:
 
 def test_lists_nothing_when_basket_is_empty() -> None:
     assert Basket().list_shopping() == ()
+
+
+def test_adds_every_line_of_the_preset_with_new_ids_when_adding_a_preset() -> None:
+    milk = BasketLine(name="Milk", quantity=2)
+    preset = BasketPreset(name="Weekly shop", lines=(milk,))
+
+    basket = Basket().add_preset(preset)
+
+    [line] = basket.lines
+    assert (line.name, line.quantity) == ("Milk", 2)
+    assert line.id != milk.id
+
+
+def test_grows_the_quantity_when_adding_a_preset_with_something_already_in_the_basket() -> None:
+    preset = BasketPreset(name="Weekly shop", lines=(BasketLine(name="Milk", quantity=2),))
+
+    basket = Basket((BasketLine(name="milk", quantity=1),)).add_preset(preset)
+
+    [line] = basket.lines
+    assert line.quantity == 3

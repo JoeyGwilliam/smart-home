@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { DraftOrderReview } from '@/pages/shoppingList/DraftOrderReview'
 import { useSettings } from '@/settings/useSettings'
 import {
+  findDeliveryWindowProblem,
   isShopperBusy,
   MAXIMUM_SHOPPER_PREFERENCES_LENGTH,
   PAST_ORDER_COUNT_CHOICES,
@@ -19,6 +20,7 @@ import {
   type ShoppingTrip,
 } from '@/shopper/shopper'
 import { useShopper } from '@/shopper/useShopper'
+import { useShopperPreferences } from '@/shopper/useShopperPreferences'
 
 // How many of the latest steps are shown while Claude shops. Older ones scroll away, as only the latest matter then.
 const LATEST_EVENT_COUNT = 6
@@ -30,14 +32,18 @@ interface MorrisonsOrderPanelProps {
 
 /**
  * Has Claude fill the Morrisons trolley from everything the basket adds up to buying, with the choice of model,
- * effort and how many past orders it learns from, and the household's preferences, all of which are remembered, and
- * shows how it is going and then what it chose. Nothing is ordered: a person checks out at Morrisons.
+ * effort, how many past orders it learns from, the household's preferences and the times it will accept delivery. The
+ * preferences are kept for every screen, and the rest are remembered by each device. Given delivery times, Claude books
+ * a slot in them before it shops. Shows how it is going and then what it chose. Nothing is ordered: a person checks out at Morrisons.
  * Also logs in to Morrisons, so that the trolley is the household's own rather than a guest's on the home server.
  */
 export function MorrisonsOrderPanel({ hasThingsToBuy }: MorrisonsOrderPanelProps) {
   const shopper = useShopper()
+  const preferences = useShopperPreferences()
   const [settings, changeSettings] = useSettings()
   const { status } = shopper
+  const deliveryWindowProblem = findDeliveryWindowProblem(settings.shopperDeliveryFrom, settings.shopperDeliveryUntil, new Date())
+  const hasDeliveryWindow = Boolean(settings.shopperDeliveryFrom && settings.shopperDeliveryUntil)
 
   return (
     <section aria-label="Morrisons order" className="panel grid gap-5 rounded-4xl p-5 shadow-lg shadow-shade sm:p-6">
@@ -72,14 +78,19 @@ export function MorrisonsOrderPanel({ hasThingsToBuy }: MorrisonsOrderPanelProps
           <label className="grid gap-1 text-sm font-bold text-muted-foreground">
             Preferences
             <Textarea
-              value={settings.shopperPreferences}
-              onChange={(event) => changeSettings({ shopperPreferences: event.target.value })}
+              value={preferences.text}
+              onChange={(event) => preferences.change(event.target.value)}
               disabled={isShopperBusy(status.state)}
               maxLength={MAXIMUM_SHOPPER_PREFERENCES_LENGTH}
               placeholder="Anything Claude should know when choosing, such as: free-range eggs only, no own-brand cereal, prefer organic fruit."
               className="rounded-2xl bg-field px-4 py-2.5 text-base font-normal text-foreground"
             />
           </label>
+          {preferences.hasSaveFailed && (
+            <p role="alert" className="text-sm font-semibold text-destructive">
+              Couldn't save your preferences for your other screens. They will still be used here.
+            </p>
+          )}
           <div className="flex flex-wrap items-end gap-3">
             <ChoiceField
               label="Model"
@@ -109,6 +120,18 @@ export function MorrisonsOrderPanel({ hasThingsToBuy }: MorrisonsOrderPanelProps
               onChange={(start) => changeSettings({ shopperStartsFromCurrentTrolley: start === 'current' })}
               disabled={isShopperBusy(status.state)}
             />
+            <DeliveryTimeField
+              label="Deliver from"
+              value={settings.shopperDeliveryFrom}
+              onChange={(shopperDeliveryFrom) => changeSettings({ shopperDeliveryFrom })}
+              disabled={isShopperBusy(status.state)}
+            />
+            <DeliveryTimeField
+              label="Deliver until"
+              value={settings.shopperDeliveryUntil}
+              onChange={(shopperDeliveryUntil) => changeSettings({ shopperDeliveryUntil })}
+              disabled={isShopperBusy(status.state)}
+            />
             {status.state === 'shopping' ? (
               <Button variant="outline" onClick={shopper.stopGeneratingOrder} className="ml-auto h-11 rounded-full px-5 text-base font-bold">
                 <CircleStop />
@@ -119,11 +142,14 @@ export function MorrisonsOrderPanel({ hasThingsToBuy }: MorrisonsOrderPanelProps
                 onClick={() => shopper.generateOrder({
                     model: settings.shopperModel,
                     effort: settings.shopperEffort,
-                    preferences: settings.shopperPreferences,
+                    preferences: preferences.text,
                     pastOrderCount: settings.shopperPastOrderCount,
                     startsFromCurrentTrolley: settings.shopperStartsFromCurrentTrolley,
+                    deliveryWindow: hasDeliveryWindow
+                      ? { from: settings.shopperDeliveryFrom, until: settings.shopperDeliveryUntil }
+                      : null,
                   })}
-                disabled={isShopperBusy(status.state) || !hasThingsToBuy}
+                disabled={isShopperBusy(status.state) || !hasThingsToBuy || deliveryWindowProblem !== null}
                 className="ml-auto h-11 rounded-full px-5 text-base font-bold shadow-md shadow-shade"
               >
                 <Sparkles />
@@ -138,6 +164,11 @@ export function MorrisonsOrderPanel({ hasThingsToBuy }: MorrisonsOrderPanelProps
                 : 'Claude fills the Morrisons trolley with everything the basket adds up to buying, replacing whatever is in it, and prefers') + ' what you bought in your past orders, such as your usual cheese. Nothing is ordered until you check out yourself.'
               : 'Add something to the basket first, and Claude can fill a Morrisons trolley with it.'}
           </p>
+          <p className={deliveryWindowProblem ? 'text-sm font-semibold text-destructive' : 'text-sm text-muted-foreground'}>
+            {deliveryWindowProblem ?? (hasDeliveryWindow
+              ? 'Claude books a delivery slot within these times first, then shops from what Morrisons can deliver in that slot.'
+              : 'Choose the times you are happy to have it delivered, and Claude books a slot first, so that it only buys what Morrisons can deliver then. Leave them empty to choose a slot yourself.')}
+          </p>
         </div>
       )}
 
@@ -149,6 +180,31 @@ export function MorrisonsOrderPanel({ hasThingsToBuy }: MorrisonsOrderPanelProps
 
       {status?.trip && <TripOutcome trip={status.trip} isShopping={status.state === 'shopping'} isLoggedIn={status.isLoggedIn} />}
     </section>
+  )
+}
+
+interface DeliveryTimeFieldProps {
+  /** Names the time being chosen, such as "Deliver from". */
+  label: string
+  /** The time as a local date and time such as "2026-11-20T10:00", or an empty string for none. */
+  value: string
+  onChange: (value: string) => void
+  disabled: boolean
+}
+
+/** A labelled date and time to choose, which can be cleared. */
+function DeliveryTimeField({ label, value, onChange, disabled }: DeliveryTimeFieldProps) {
+  return (
+    <label className="grid gap-1 text-sm font-bold text-muted-foreground">
+      {label}
+      <input
+        type="datetime-local"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={disabled}
+        className="h-11 rounded-full border border-input bg-field px-3 text-base font-semibold text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
+      />
+    </label>
   )
 }
 

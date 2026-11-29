@@ -29,6 +29,7 @@ export function DraftOrderReview({ draftOrder, isLoggedIn }: DraftOrderReviewPro
             Add {POUNDS.format(trolley.shortfallToMinimumSpend)} more to reach Morrisons' minimum spend for delivery.
           </p>
         )}
+        {draftOrder.deliverySlot && <p className="text-sm font-semibold">Delivery booked: {draftOrder.deliverySlot}</p>}
         <CheckoutGuidance isLoggedIn={isLoggedIn} />
       </div>
 

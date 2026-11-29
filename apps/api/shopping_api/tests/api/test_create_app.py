@@ -96,3 +96,107 @@ def test_raises_when_database_path_is_not_set(monkeypatch: pytest.MonkeyPatch) -
 
     with pytest.raises(KeyError):
         create_app_from_environment()
+
+
+def add_milk_and_chilli(client: TestClient) -> None:
+    client.post("/basket/lines", json={"name": "Milk", "quantity": 2})
+    client.post("/basket/lines", json={"name": "Chilli", "recipe": {"id": str(uuid7()), "ingredients": ["Beans"]}})
+
+
+def test_returns_no_presets_when_none_has_been_saved(tmp_path: Path) -> None:
+    client = TestClient(create_app(tmp_path / "shopping.db"))
+
+    response = client.get("/presets")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_returns_preset_with_the_basket_lines_when_saving_the_basket(tmp_path: Path) -> None:
+    client = TestClient(create_app(tmp_path / "shopping.db"))
+    add_milk_and_chilli(client)
+
+    response = client.post("/presets", json={"name": "Weekly shop"})
+
+    assert response.status_code == 200
+    [preset] = response.json()
+    assert preset["name"] == "Weekly shop"
+    assert [(line["name"], line["quantity"]) for line in preset["lines"]] == [("Milk", 2), ("Chilli", 1)]
+    assert preset["lines"][1]["recipe"]["ingredients"] == ["Beans"]
+    assert client.get("/presets").json() == response.json()
+
+
+def test_returns_422_when_saving_an_empty_basket(tmp_path: Path) -> None:
+    client = TestClient(create_app(tmp_path / "shopping.db"))
+
+    response = client.post("/presets", json={"name": "Weekly shop"})
+
+    assert response.status_code == 422
+    assert "nothing in the basket" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("name", ["", "   ", "x" * 61])
+def test_returns_422_when_the_preset_name_is_blank_or_too_long(tmp_path: Path, name: str) -> None:
+    client = TestClient(create_app(tmp_path / "shopping.db"))
+    add_milk_and_chilli(client)
+
+    response = client.post("/presets", json={"name": name})
+
+    assert response.status_code == 422
+
+
+def test_adds_the_presets_lines_to_the_basket_when_loading_a_preset(tmp_path: Path) -> None:
+    client = TestClient(create_app(tmp_path / "shopping.db"))
+    add_milk_and_chilli(client)
+    [preset] = client.post("/presets", json={"name": "Weekly shop"}).json()
+    client.delete("/basket/lines")
+    client.post("/basket/lines", json={"name": "Eggs"})
+
+    response = client.post(f"/presets/{preset['id']}/load")
+
+    assert response.status_code == 200
+    assert [(line["name"], line["quantity"]) for line in response.json()["lines"]] == [("Eggs", 1), ("Milk", 2), ("Chilli", 1)]
+
+
+def test_returns_409_when_loading_a_preset_that_does_not_exist(tmp_path: Path) -> None:
+    client = TestClient(create_app(tmp_path / "shopping.db"))
+
+    response = client.post(f"/presets/{uuid7()}/load")
+
+    assert response.status_code == 409
+
+
+def test_returns_remaining_presets_when_deleting_one(tmp_path: Path) -> None:
+    client = TestClient(create_app(tmp_path / "shopping.db"))
+    add_milk_and_chilli(client)
+    client.post("/presets", json={"name": "Birthday"})
+    [birthday, weekly] = client.post("/presets", json={"name": "Weekly shop"}).json()
+
+    response = client.delete(f"/presets/{birthday['id']}")
+
+    assert [preset["name"] for preset in response.json()] == ["Weekly shop"]
+
+
+def test_returns_no_preferences_when_none_have_been_saved(tmp_path: Path) -> None:
+    client = TestClient(create_app(tmp_path / "shopping.db"))
+
+    response = client.get("/preferences")
+
+    assert response.json() == {"preferences": ""}
+
+
+def test_returns_the_saved_preferences_when_asked_again(tmp_path: Path) -> None:
+    client = TestClient(create_app(tmp_path / "shopping.db"))
+
+    put_response = client.put("/preferences", json={"preferences": "Free-range eggs only"})
+
+    assert put_response.json() == {"preferences": "Free-range eggs only"}
+    assert client.get("/preferences").json() == {"preferences": "Free-range eggs only"}
+
+
+def test_returns_422_when_the_preferences_are_too_long(tmp_path: Path) -> None:
+    client = TestClient(create_app(tmp_path / "shopping.db"))
+
+    response = client.put("/preferences", json={"preferences": "x" * 2001})
+
+    assert response.status_code == 422

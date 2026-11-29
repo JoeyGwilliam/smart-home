@@ -134,12 +134,15 @@ class DraftOrderSchema(BaseModel):
             How Claude says the shop went, and anything to look at before ordering.
         item_choices:
             What Claude chose for each item of the shopping list, in the list's order.
+        delivery_slot:
+            The delivery slot that Claude booked, in words. Empty if it booked none.
         trolley:
             What the trolley actually holds, as read from Morrisons.
     """
 
     summary: str
     item_choices: list[ItemChoiceSchema]
+    delivery_slot: str
     trolley: TrolleySchema
 
     @classmethod
@@ -148,6 +151,7 @@ class DraftOrderSchema(BaseModel):
         return cls(
             summary=draft_order.report.summary,
             item_choices=[ItemChoiceSchema.from_choice(choice) for choice in draft_order.report.item_choices],
+            delivery_slot=draft_order.report.delivery_slot,
             trolley=TrolleySchema.from_trolley(draft_order.trolley),
         )
 

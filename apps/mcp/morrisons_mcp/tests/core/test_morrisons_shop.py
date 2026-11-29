@@ -38,9 +38,11 @@ async def test_finds_nothing_when_searching_for_nonsense(shop: MorrisonsShop) ->
 async def test_trolley_holds_the_product_when_adding_then_is_empty_after_emptying(shop: MorrisonsShop) -> None:
     product = (await shop.search_products("milk", limit=1))[0]
 
-    trolley_with_product = await shop.add_to_trolley(product.id, 2)
+    added = await shop.add_to_trolley(product.id, 2)
+    trolley_with_product = await shop.view_trolley()
     emptied_trolley = await shop.empty_trolley()
 
+    assert added.quantity == 2
     assert [(line.product_id, line.quantity) for line in trolley_with_product.lines] == [(product.id, 2)]
     assert emptied_trolley.lines == ()
 

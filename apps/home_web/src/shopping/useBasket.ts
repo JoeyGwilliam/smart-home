@@ -20,6 +20,8 @@ export interface BasketActions {
   /** Raises or lowers a line's quantity, such as by 1 or -1, taking it out if it falls to 0. */
   changeQuantity: (lineId: string, quantityChange: number) => Promise<SaveOutcome>
   removeLine: (lineId: string) => Promise<SaveOutcome>
+  /** Adds everything in a saved preset to what the basket already holds. */
+  loadPreset: (presetId: string) => Promise<SaveOutcome>
   emptyBasket: () => Promise<SaveOutcome>
 }
 
@@ -64,6 +66,7 @@ export function useBasketActions(): BasketActions {
     addItem: (name) => change(() => shoppingApi.addToBasket({ name: name.trim(), quantity: 1, recipe: null })),
     changeQuantity: (lineId, quantityChange) => change(() => shoppingApi.changeQuantity(lineId, quantityChange)),
     removeLine: (lineId) => change(() => shoppingApi.removeFromBasket(lineId)),
+    loadPreset: (presetId) => change(() => shoppingApi.loadPreset(presetId)),
     emptyBasket: () => change(shoppingApi.emptyBasket),
   }
 }

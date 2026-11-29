@@ -34,6 +34,9 @@ _UNNEEDED_RESOURCE_TYPES = frozenset({"image", "media", "font"})
 
 _SECONDS_TO_WAIT_FOR_OPTIONAL_POPUP = 2
 
+# How long the address search may take to appear once the delivery button is pressed.
+_SECONDS_TO_WAIT_FOR_ADDRESS_SEARCH = 6
+
 # How long Morrisons' login website may take to send a browser back to the shop, signed in, once it has nothing left to
 # ask the person.
 _SECONDS_TO_FINISH_LOGGING_IN = 20
@@ -208,11 +211,26 @@ class MorrisonsBrowser:
 
         delivery_button = page.locator(DELIVERY_BUTTON)
         await delivery_button.wait_for()
-        if _without_spaces(await delivery_button.inner_text()) == _without_spaces(self._settings.postcode):
+        if is_delivering_to(await delivery_button.inner_text(), self._settings.postcode):
             return
 
         await delivery_button.click()
         address_search = page.get_by_placeholder("Search for your address")
+        try:
+            await address_search.wait_for(timeout=_SECONDS_TO_WAIT_FOR_ADDRESS_SEARCH * 1000)
+        except PlaywrightTimeoutError as error:
+            # The button opens something other than the address search when the address is already chosen and has more
+            # to show, such as a booked delivery slot. That is fine if it is for the right address.
+            dialog = page.get_by_role("dialog")
+            if await dialog.count() and is_delivering_to(await dialog.first.inner_text(), self._settings.postcode):
+                await page.keyboard.press("Escape")
+                await self.save_state()
+                return
+            raise MorrisonsError(
+                f"Morrisons shows '{await delivery_button.inner_text()}' where the delivery address is chosen, and "
+                f"offered no way to change it to '{self._settings.postcode}'. Check the delivery address on the "
+                "Morrisons website, which the home server's browser keeps."
+            ) from error
         await address_search.click()
         # Typing slowly, as the suggestions are asked for as each letter is typed.
         await address_search.press_sequentially(self._settings.postcode, delay=60)
@@ -248,6 +266,22 @@ class MorrisonsBrowser:
             except PlaywrightTimeoutError:
                 # Not shown, which is normal: the website only shows them to a browser that hasn't seen them before.
                 pass
+
+
+def is_delivering_to(shown_text: str, postcode: str) -> bool:
+    """ Whether text from the shop's delivery button or dialog shows that it delivers to a postcode. The text may say
+    more than the postcode, such as the delivery slot that is booked.
+
+    Args:
+        shown_text:
+            What the shop shows, in any capitals and spacing.
+        postcode:
+            The postcode, such as "BS6 5SJ", with or without its space.
+
+    Returns:
+        True if the postcode is in the text.
+    """
+    return _without_spaces(postcode) in _without_spaces(shown_text)
 
 
 def _without_spaces(text: str) -> str:
