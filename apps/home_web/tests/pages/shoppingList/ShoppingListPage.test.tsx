@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { ShoppingListPage } from '@/pages/shoppingList/ShoppingListPage'
 
-const CHILLI_JSON = { id: 'chilli', name: 'Chilli', ingredients: ['Beans', 'Rice'], instructions: null, time_minutes: 45, picture_id: null }
+const CHILLI_JSON = { id: 'chilli', name: 'Chilli', ingredients: ['Beans', 'Rice'], instructions: null, time_minutes: 45, picture_id: null, category: 'dinner' }
 
 /**
  * Answers the recipes API with the given recipes, getting the basket with the given basket, every change to the basket
@@ -52,6 +52,20 @@ test('adds one of the recipe with its ingredients when its tile is pressed', asy
   const postRequest = findRequest(fetch, 'POST')
   expect(postRequest?.[0]).toBe('/api/shopping/basket/lines')
   expect(JSON.parse(postRequest?.[1].body)).toEqual({ name: 'Chilli', quantity: 1, recipe: { id: 'chilli', ingredients: ['Beans', 'Rice'] } })
+})
+
+test('lists recipes under their category, in the usual order of categories, when they have different ones', async () => {
+  const porridgeJson = { ...CHILLI_JSON, id: 'porridge', name: 'Porridge', category: 'breakfast' }
+  stubApi({ recipesJson: [CHILLI_JSON, porridgeJson], basketJson: { lines: [], shopping_list: [] } })
+  renderPage()
+
+  const breakfast = await screen.findByRole('region', { name: 'Breakfast recipes' })
+  const dinner = screen.getByRole('region', { name: 'Dinner recipes' })
+
+  expect(within(breakfast).getByRole('button', { name: 'Add Porridge to the basket' })).toBeInTheDocument()
+  expect(within(dinner).getByRole('button', { name: 'Add Chilli to the basket' })).toBeInTheDocument()
+  expect(breakfast.compareDocumentPosition(dinner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(screen.queryByRole('region', { name: 'Lunch recipes' })).not.toBeInTheDocument()
 })
 
 test('shows how many of a recipe are in the basket when it is already there', async () => {

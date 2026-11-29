@@ -11,6 +11,7 @@ const SHEPHERDS_PIE_JSON = {
   instructions: 'Brown the mince, then top with mash and bake.',
   time_minutes: 90,
   picture_id: 'pic',
+  category: 'dinner',
 }
 
 /** Answers every list request with the given recipes, every picture upload with the id "new-pic", and every other change with success. */
@@ -95,7 +96,21 @@ test('sends the new recipe to the API when one is added with only a name and ing
     instructions: null,
     time_minutes: null,
     picture_id: null,
+    category: 'other',
   })
+})
+
+test('saves the chosen category when a new recipe is given one', async () => {
+  const fetch = stubApi([])
+  const user = renderPage()
+
+  await user.click(await screen.findByRole('button', { name: 'Add a recipe' }))
+  await user.type(screen.getByLabelText('Name'), 'Porridge')
+  await user.type(screen.getByLabelText('Ingredients'), 'Oats')
+  await user.selectOptions(screen.getByLabelText('Category'), 'Breakfast')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(JSON.parse(findRequest(fetch, 'POST')?.[1].body)).toMatchObject({ category: 'breakfast' })
 })
 
 test('does not offer saving a new recipe when it has no ingredients', async () => {
@@ -144,6 +159,7 @@ test('saves the edited recipe at its own address when a recipe is edited', async
     instructions: 'Brown the mince, then top with mash and bake.',
     time_minutes: 90,
     picture_id: null,
+    category: 'dinner',
   })
 })
 

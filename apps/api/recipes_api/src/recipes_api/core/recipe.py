@@ -1,5 +1,16 @@
 from dataclasses import dataclass, field
+from enum import StrEnum
 from uuid import UUID, uuid7
+
+
+class RecipeCategory(StrEnum):
+    """ The kind of meal or item that a recipe makes. The value is what the API sends and stores. """
+    BREAKFAST = "breakfast"
+    LUNCH = "lunch"
+    DINNER = "dinner"
+    SNACKS = "snacks"
+    DRINKS = "drinks"
+    OTHER = "other"
 
 
 @dataclass(frozen=True)
@@ -23,6 +34,8 @@ class Recipe:
             1 if it is given.
         picture_id:
             Identifier of the recipe's picture in the same store, or None if it has none.
+        category:
+            The kind of meal or item that it makes. Other if it fits none of the others.
         id:
             Unique identifier that stays the same when the recipe is edited. Generated identifiers sort by creation
             time.
@@ -37,6 +50,7 @@ class Recipe:
     instructions: str | None = None
     time_minutes: int | None = None
     picture_id: UUID | None = None
+    category: RecipeCategory = RecipeCategory.OTHER
     id: UUID = field(default_factory=uuid7)
 
     def __post_init__(self) -> None:

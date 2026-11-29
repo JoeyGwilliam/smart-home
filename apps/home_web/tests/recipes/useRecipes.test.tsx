@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 
 import { useRecipeActions, useRecipes } from '@/recipes/useRecipes'
 
-const BEANS_ON_TOAST_JSON = { id: 'abc', name: 'Beans on toast', ingredients: ['Beans'], instructions: null, time_minutes: null, picture_id: null }
+const BEANS_ON_TOAST_JSON = { id: 'abc', name: 'Beans on toast', ingredients: ['Beans'], instructions: null, time_minutes: null, picture_id: null, category: 'other' }
 
 /** Answers every list request with "Beans on toast", every picture upload with the id "pic", and every other change with the given response. */
 function stubApi(answerChange: () => Response) {
@@ -34,7 +34,7 @@ test('creates a recipe when it has no id', async () => {
   const hooks = await renderRecipeHooks()
 
   const outcome = await act(() =>
-    hooks.current.actions.saveRecipe({ id: null, name: 'Cheese on toast', ingredients: ['Cheese'], instructions: null, timeMinutes: null, picture: null }),
+    hooks.current.actions.saveRecipe({ id: null, name: 'Cheese on toast', ingredients: ['Cheese'], instructions: null, timeMinutes: null, picture: null, category: 'other' }),
   )
 
   expect(outcome).toBe('saved')
@@ -46,7 +46,7 @@ test('replaces the recipe keeping its picture when it has an id and a stored pic
   const hooks = await renderRecipeHooks()
 
   await act(() =>
-    hooks.current.actions.saveRecipe({ id: 'abc', name: 'Beans on toast', ingredients: ['Beans'], instructions: null, timeMinutes: null, picture: 'old-pic' }),
+    hooks.current.actions.saveRecipe({ id: 'abc', name: 'Beans on toast', ingredients: ['Beans'], instructions: null, timeMinutes: null, picture: 'old-pic', category: 'other' }),
   )
 
   const putRequest = fetch.mock.calls.find(([, request]) => request?.method === 'PUT')
@@ -61,7 +61,7 @@ test('uploads the picture first and saves the recipe with it when the picture is
   const photo = new Blob(['photo'], { type: 'image/jpeg' })
 
   await act(() =>
-    hooks.current.actions.saveRecipe({ id: 'abc', name: 'Beans on toast', ingredients: ['Beans'], instructions: null, timeMinutes: null, picture: photo }),
+    hooks.current.actions.saveRecipe({ id: 'abc', name: 'Beans on toast', ingredients: ['Beans'], instructions: null, timeMinutes: null, picture: photo, category: 'other' }),
   )
 
   const putRequest = fetch.mock.calls.find(([, request]) => request?.method === 'PUT')
@@ -73,7 +73,7 @@ test('reports that the recipe is invalid when the API rejects it', async () => {
   const hooks = await renderRecipeHooks()
 
   const outcome = await act(() =>
-    hooks.current.actions.saveRecipe({ id: null, name: 'Cheese on toast', ingredients: ['Cheese'], instructions: null, timeMinutes: null, picture: null }),
+    hooks.current.actions.saveRecipe({ id: null, name: 'Cheese on toast', ingredients: ['Cheese'], instructions: null, timeMinutes: null, picture: null, category: 'other' }),
   )
 
   expect(outcome).toBe('invalid')

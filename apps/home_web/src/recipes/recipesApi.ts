@@ -1,5 +1,5 @@
 import { sendToHomeApi } from '@/homeApi/homeApi'
-import type { Recipe, RecipeContent } from '@/recipes/recipe'
+import type { Recipe, RecipeCategory, RecipeContent } from '@/recipes/recipe'
 
 // nginx.conf and vite.config.ts forward these to the recipes API.
 const RECIPES_URL = '/api/recipes/recipes'
@@ -13,6 +13,7 @@ interface RecipeJson {
   instructions: string | null
   time_minutes: number | null
   picture_id: string | null
+  category: RecipeCategory
 }
 
 /**
@@ -98,6 +99,7 @@ function parseRecipe(recipeJson: RecipeJson): Recipe {
     instructions: recipeJson.instructions,
     timeMinutes: recipeJson.time_minutes,
     pictureId: recipeJson.picture_id,
+    category: recipeJson.category,
   }
 }
 
@@ -108,5 +110,6 @@ function formatContent(content: RecipeContent): Omit<RecipeJson, 'id'> {
     instructions: content.instructions,
     time_minutes: content.timeMinutes,
     picture_id: content.pictureId,
+    category: content.category,
   }
 }

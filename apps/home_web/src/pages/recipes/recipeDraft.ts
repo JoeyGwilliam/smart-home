@@ -1,5 +1,5 @@
 import type { SaveOutcome } from '@/homeApi/homeApi'
-import type { Recipe } from '@/recipes/recipe'
+import type { Recipe, RecipeCategory } from '@/recipes/recipe'
 import type { RecipeToSave } from '@/recipes/useRecipes'
 
 /** A recipe while someone is writing it, in the form the fields hold it. */
@@ -13,6 +13,7 @@ export interface RecipeDraft {
   timeMinutes: string
   /** The id of the picture the recipe already has, an image file chosen to replace it, or null for no picture. */
   picture: string | Blob | null
+  category: RecipeCategory
 }
 
 /**
@@ -28,6 +29,7 @@ export function createDraft(recipe?: Recipe): RecipeDraft {
     instructions: recipe?.instructions ?? '',
     timeMinutes: recipe?.timeMinutes?.toString() ?? '',
     picture: recipe?.pictureId ?? null,
+    category: recipe?.category ?? 'other',
   }
 }
 
@@ -54,6 +56,7 @@ export function toRecipeToSave(draft: RecipeDraft, recipeId: string | null): Rec
     instructions: draft.instructions.trim() || null,
     timeMinutes: draft.timeMinutes.trim() === '' ? null : Number(draft.timeMinutes),
     picture: draft.picture,
+    category: draft.category,
   }
 }
 

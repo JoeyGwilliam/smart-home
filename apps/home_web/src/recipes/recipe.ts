@@ -1,3 +1,16 @@
+/** The kind of meal or item that a recipe makes. */
+export type RecipeCategory = 'breakfast' | 'lunch' | 'dinner' | 'snacks' | 'drinks' | 'other'
+
+/** Every category, with the name to show people, in the order that pages list them. */
+export const RECIPE_CATEGORIES: readonly { category: RecipeCategory; label: string }[] = [
+  { category: 'breakfast', label: 'Breakfast' },
+  { category: 'lunch', label: 'Lunch' },
+  { category: 'dinner', label: 'Dinner' },
+  { category: 'snacks', label: 'Snacks' },
+  { category: 'drinks', label: 'Drinks' },
+  { category: 'other', label: 'Other' },
+]
+
 /** Something to cook, held by the recipes API, for the recipes page and any page that plans meals or shopping. */
 export interface Recipe {
   /** Unique identifier that stays the same when the recipe is edited. */
@@ -15,10 +28,22 @@ export interface Recipe {
   timeMinutes: number | null
   /** Identifier of the recipe's picture, or null if it has none. `getPictureUrl` in recipesApi turns it into an address. */
   pictureId: string | null
+  /** The kind of meal or item that it makes. 'other' if it fits none of the others. */
+  category: RecipeCategory
 }
 
 /** The parts of a recipe that a person writes, as opposed to its identity. */
 export type RecipeContent = Omit<Recipe, 'id'>
+
+/**
+ * Names a category, for people to read.
+ *
+ * @param category The category.
+ * @returns Its name, such as "Breakfast".
+ */
+export function describeRecipeCategory(category: RecipeCategory): string {
+  return RECIPE_CATEGORIES.find((entry) => entry.category === category)!.label
+}
 
 /**
  * Describes roughly how long a recipe takes, for people to read.

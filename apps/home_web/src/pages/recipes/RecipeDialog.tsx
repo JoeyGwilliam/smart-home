@@ -6,7 +6,7 @@ import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogT
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { createDraft, describeSaveFailure, isDraftComplete, toRecipeToSave, type RecipeDraft } from '@/pages/recipes/recipeDraft'
-import type { Recipe } from '@/recipes/recipe'
+import { RECIPE_CATEGORIES, type Recipe, type RecipeCategory } from '@/recipes/recipe'
 import { getPictureUrl } from '@/recipes/recipesApi'
 import { useRecipeActions } from '@/recipes/useRecipes'
 
@@ -17,7 +17,7 @@ interface RecipeDialogProps {
   onOpenChange: (isOpen: boolean) => void
 }
 
-/** A dialog for writing a new recipe or changing one: its name, ingredients, time, instructions and picture. Closes once it is saved. */
+/** A dialog for writing a new recipe or changing one: its name, category, ingredients, time, instructions and picture. Closes once it is saved. */
 export function RecipeDialog({ recipe, isOpen, onOpenChange }: RecipeDialogProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -70,6 +70,20 @@ function RecipeForm({ recipe, onSaved }: RecipeFormProps) {
             placeholder="Shepherd's pie"
             className={`h-12 text-lg! font-semibold ${FIELD_CLASS_NAME}`}
           />
+        </Field>
+        <Field label="Category">
+          <select
+            value={draft.category}
+            onChange={(event) => setDraft({ ...draft, category: event.target.value as RecipeCategory })}
+            aria-label="Category"
+            className={`h-11 ${FIELD_CLASS_NAME}`}
+          >
+            {RECIPE_CATEGORIES.map(({ category, label }) => (
+              <option key={category} value={category}>
+                {label}
+              </option>
+            ))}
+          </select>
         </Field>
         <Field label="Ingredients" hint="One on each line">
           <Textarea

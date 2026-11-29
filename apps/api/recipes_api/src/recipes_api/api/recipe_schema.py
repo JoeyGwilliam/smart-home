@@ -3,7 +3,7 @@ from uuid import UUID, uuid7
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from recipes_api.core.recipe import Recipe
+from recipes_api.core.recipe import Recipe, RecipeCategory
 
 
 class RecipeSchema(BaseModel):
@@ -24,6 +24,8 @@ class RecipeSchema(BaseModel):
             Identifier of the recipe's picture, or null if it has none. A picture is uploaded to /pictures first,
             which gives it its id, and must not belong to another recipe. Changing it, or deleting the recipe,
             deletes the picture it named before.
+        category:
+            The kind of meal or item that it makes: breakfast, lunch, dinner, snacks, drinks or other. Other if left out.
         id:
             Unique identifier that stays the same when the recipe is edited. Ignored in a request, so that clients
             can send back a recipe that they received.
@@ -35,6 +37,7 @@ class RecipeSchema(BaseModel):
     instructions: str | None = None
     time_minutes: int | None = None
     picture_id: UUID | None = None
+    category: RecipeCategory = RecipeCategory.OTHER
     id: UUID = Field(default_factory=uuid7)
 
     @model_validator(mode="after")
@@ -60,6 +63,7 @@ class RecipeSchema(BaseModel):
             instructions=recipe.instructions,
             time_minutes=recipe.time_minutes,
             picture_id=recipe.picture_id,
+            category=recipe.category,
             id=recipe.id,
         )
 
@@ -79,6 +83,7 @@ class RecipeSchema(BaseModel):
             instructions=self.instructions,
             time_minutes=self.time_minutes,
             picture_id=self.picture_id,
+            category=self.category,
             id=recipe_id,
         )
 

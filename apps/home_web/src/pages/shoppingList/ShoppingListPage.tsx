@@ -19,7 +19,7 @@ import { BasketPanel } from '@/pages/shoppingList/BasketPanel'
 import { MorrisonsOrderPanel } from '@/pages/shoppingList/MorrisonsOrderPanel'
 import { PresetsPanel } from '@/pages/shoppingList/PresetsPanel'
 import { RecipeTile } from '@/pages/shoppingList/RecipeTile'
-import type { Recipe } from '@/recipes/recipe'
+import { RECIPE_CATEGORIES, type Recipe } from '@/recipes/recipe'
 import { useRecipes } from '@/recipes/useRecipes'
 import { findRecipeLine, type Basket } from '@/shopping/basket'
 import { useBasket, useBasketActions } from '@/shopping/useBasket'
@@ -162,17 +162,28 @@ function RecipeTiles({ recipes, basket, hasFetchFailed, onRetry, onAdd, onChange
   }
 
   return (
-    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-      {recipes.map((recipe) => {
-        const line = basket && findRecipeLine(basket, recipe.id)
+    <div className="grid gap-6">
+      {RECIPE_CATEGORIES.map(({ category, label }) => {
+        const recipesInCategory = recipes.filter((recipe) => recipe.category === category)
+        if (recipesInCategory.length === 0) return null
         return (
-          <RecipeTile
-            key={recipe.id}
-            recipe={recipe}
-            quantityInBasket={line?.quantity ?? 0}
-            onAdd={() => onAdd(recipe)}
-            onChangeQuantity={(change) => line && onChangeQuantity(line.id, change)}
-          />
+          <section key={category} aria-label={`${label} recipes`} className="grid gap-3">
+            <h3 className="text-xl font-semibold">{label}</h3>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              {recipesInCategory.map((recipe) => {
+                const line = basket && findRecipeLine(basket, recipe.id)
+                return (
+                  <RecipeTile
+                    key={recipe.id}
+                    recipe={recipe}
+                    quantityInBasket={line?.quantity ?? 0}
+                    onAdd={() => onAdd(recipe)}
+                    onChangeQuantity={(change) => line && onChangeQuantity(line.id, change)}
+                  />
+                )
+              })}
+            </div>
+          </section>
         )
       })}
     </div>

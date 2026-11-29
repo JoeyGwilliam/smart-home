@@ -1,11 +1,12 @@
 from pathlib import Path
 from uuid import UUID
 
-from sqlalchemy import JSON, URL, LargeBinary, create_engine, delete, select
+from sqlalchemy import JSON, URL, LargeBinary, create_engine, delete, inspect, select, text
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 from sqlalchemy.pool import NullPool
 
-from .recipe import Recipe
+from .recipe import Recipe, RecipeCategory
 from .recipe_picture import RecipePicture
 
 
@@ -33,6 +34,7 @@ class RecipeStore:
         url = URL.create("sqlite", database=str(database_path))
         engine = create_engine(url, poolclass=NullPool)
         _RecipeDBBase.metadata.create_all(engine)
+        _add_category_column_if_missing(engine)
 
         self._begin_session = sessionmaker(engine).begin
 
@@ -122,6 +124,14 @@ class RecipeStore:
             return RecipePicture(content=row.content, content_type=row.content_type, id=row.id) if row else None
 
 
+def _add_category_column_if_missing(engine: Engine) -> None:
+    """ Upgrades a database made before recipes had categories, giving its recipes the other category. """
+    if any(column["name"] == "category" for column in inspect(engine).get_columns("recipes")):
+        return
+    with engine.begin() as connection:
+        connection.execute(text(f"ALTER TABLE recipes ADD COLUMN category VARCHAR NOT NULL DEFAULT '{RecipeCategory.OTHER}'"))
+
+
 def _check_picture_is_available(session: Session, picture_id: UUID, recipe_id: UUID) -> None:
     """ Raises PictureUnavailableError unless the picture is stored and belongs to no recipe other than this one. """
     if session.get(_RecipePictureRow, picture_id) is None:
@@ -148,6 +158,7 @@ class _RecipeRow(_RecipeDBBase):
     instructions: Mapped[str | None]
     time_minutes: Mapped[int | None]
     picture_id: Mapped[UUID | None]
+    category: Mapped[str] = mapped_column(server_default=RecipeCategory.OTHER)
 
     @classmethod
     def from_recipe(cls, recipe: Recipe) -> _RecipeRow:
@@ -158,6 +169,7 @@ class _RecipeRow(_RecipeDBBase):
             instructions=recipe.instructions,
             time_minutes=recipe.time_minutes,
             picture_id=recipe.picture_id,
+            category=recipe.category,
         )
 
     def to_recipe(self) -> Recipe:
@@ -167,6 +179,7 @@ class _RecipeRow(_RecipeDBBase):
             instructions=self.instructions,
             time_minutes=self.time_minutes,
             picture_id=self.picture_id,
+            category=RecipeCategory(self.category),
             id=self.id,
         )
 

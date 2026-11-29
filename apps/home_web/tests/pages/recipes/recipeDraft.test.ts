@@ -1,11 +1,11 @@
 import { createDraft, isDraftComplete, toRecipeToSave } from '@/pages/recipes/recipeDraft'
 
-const COMPLETE_DRAFT = { name: 'Beans on toast', ingredients: 'Beans\nToast', instructions: '', timeMinutes: '', picture: null }
+const COMPLETE_DRAFT = { name: 'Beans on toast', ingredients: 'Beans\nToast', instructions: '', timeMinutes: '', picture: null, category: 'other' as const }
 
 test('puts each ingredient on its own line when starting from a recipe', () => {
-  const draft = createDraft({ id: 'abc', name: 'Beans on toast', ingredients: ['Beans', 'Toast'], instructions: null, timeMinutes: 5, pictureId: 'pic' })
+  const draft = createDraft({ id: 'abc', name: 'Beans on toast', ingredients: ['Beans', 'Toast'], instructions: null, timeMinutes: 5, pictureId: 'pic', category: 'lunch' })
 
-  expect(draft).toEqual({ name: 'Beans on toast', ingredients: 'Beans\nToast', instructions: '', timeMinutes: '5', picture: 'pic' })
+  expect(draft).toEqual({ name: 'Beans on toast', ingredients: 'Beans\nToast', instructions: '', timeMinutes: '5', picture: 'pic', category: 'lunch' })
 })
 
 test('is complete when it has a name and an ingredient', () => {
@@ -37,7 +37,7 @@ test('drops blank lines and surrounding spaces from ingredients when converting'
 test('treats blank instructions and time as none when converting', () => {
   const recipe = toRecipeToSave({ ...COMPLETE_DRAFT, instructions: '  \n', timeMinutes: '' }, 'abc')
 
-  expect(recipe).toEqual({ id: 'abc', name: 'Beans on toast', ingredients: ['Beans', 'Toast'], instructions: null, timeMinutes: null, picture: null })
+  expect(recipe).toEqual({ id: 'abc', name: 'Beans on toast', ingredients: ['Beans', 'Toast'], instructions: null, timeMinutes: null, picture: null, category: 'other' as const })
 })
 
 test('converts the time to a number when converting', () => {

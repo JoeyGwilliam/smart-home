@@ -1,10 +1,11 @@
 from dataclasses import replace
+import sqlite3
 from pathlib import Path
 from uuid import uuid7
 
 import pytest
 
-from recipes_api.core.recipe import Recipe
+from recipes_api.core.recipe import Recipe, RecipeCategory
 from recipes_api.core.recipe_picture import RecipePicture
 from recipes_api.core.recipe_store import PictureUnavailableError, RecipeStore
 
@@ -19,6 +20,7 @@ def test_returns_all_fields_when_getting_saved_recipe(tmp_path: Path) -> None:
         instructions="Brown the mince.\nTop with mash and bake.",
         time_minutes=90,
         picture_id=picture.id,
+        category=RecipeCategory.DINNER,
     )
 
     store.save_recipe(recipe)
@@ -151,3 +153,20 @@ def test_raises_when_saving_recipe_with_another_recipes_picture(tmp_path: Path) 
 
     with pytest.raises(PictureUnavailableError, match="another recipe"):
         store.save_recipe(Recipe(name="Cheese on toast", ingredients=("Cheese",), picture_id=picture.id))
+
+
+def test_gives_other_category_when_opening_database_made_before_categories(tmp_path: Path) -> None:
+    database_path = tmp_path / "recipes.db"
+    recipe_id = uuid7()
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            "CREATE TABLE recipes (id CHAR(32) NOT NULL PRIMARY KEY, name VARCHAR NOT NULL, ingredients JSON NOT NULL, "
+            "instructions VARCHAR, time_minutes INTEGER, picture_id CHAR(32))"
+        )
+        connection.execute("INSERT INTO recipes VALUES (?, 'Beans on toast', '[\"Beans\"]', NULL, NULL, NULL)", (recipe_id.hex,))
+    connection.close()
+
+    loaded_recipe = RecipeStore(database_path).get_recipe(recipe_id)
+
+    assert loaded_recipe is not None
+    assert loaded_recipe.category == RecipeCategory.OTHER

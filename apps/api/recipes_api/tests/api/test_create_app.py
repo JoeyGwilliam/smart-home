@@ -15,6 +15,7 @@ def test_returns_201_with_generated_id_when_creating_recipe(tmp_path: Path) -> N
         "instructions": "Brown the mince, then top with mash and bake.",
         "time_minutes": 90,
         "picture_id": None,
+        "category": "dinner",
     }
 
     response = client.post("/recipes", json=recipe)
@@ -86,6 +87,7 @@ def test_overwrites_every_field_when_replacing_recipe(tmp_path: Path) -> None:
         "instructions": None,
         "time_minutes": None,
         "picture_id": None,
+        "category": "other",
     }
 
 
@@ -172,3 +174,25 @@ def test_raises_when_database_path_is_not_set(monkeypatch: pytest.MonkeyPatch) -
 
     with pytest.raises(KeyError):
         create_app_from_environment()
+
+
+def test_saves_category_when_creating_recipe_with_one(tmp_path: Path) -> None:
+    client = TestClient(create_app(tmp_path / "recipes.db"))
+    response = client.post("/recipes", json={"name": "Porridge", "ingredients": ["Oats"], "category": "breakfast"})
+
+    assert response.json()["category"] == "breakfast"
+    assert client.get("/recipes").json()[0]["category"] == "breakfast"
+
+
+def test_gives_other_category_when_creating_recipe_without_one(tmp_path: Path) -> None:
+    client = TestClient(create_app(tmp_path / "recipes.db"))
+    response = client.post("/recipes", json={"name": "Porridge", "ingredients": ["Oats"]})
+
+    assert response.json()["category"] == "other"
+
+
+def test_rejects_recipe_with_unknown_category(tmp_path: Path) -> None:
+    client = TestClient(create_app(tmp_path / "recipes.db"))
+    response = client.post("/recipes", json={"name": "Porridge", "ingredients": ["Oats"], "category": "brunch"})
+
+    assert response.status_code == 422

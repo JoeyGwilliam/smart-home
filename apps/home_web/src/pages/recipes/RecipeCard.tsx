@@ -4,7 +4,7 @@ import { useState } from 'react'
 
 import { Pill } from '@/components/Pill'
 import { Button } from '@/components/ui/button'
-import { describeRecipeTime, type Recipe } from '@/recipes/recipe'
+import { describeRecipeCategory, describeRecipeTime, type Recipe } from '@/recipes/recipe'
 import { getPictureUrl } from '@/recipes/recipesApi'
 
 interface RecipeCardProps {
@@ -50,6 +50,7 @@ export function RecipeCard({ recipe, onEdit, onDelete }: RecipeCardProps) {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Pill className="bg-lavender text-secondary-foreground">{describeRecipeCategory(recipe.category)}</Pill>
           {recipe.timeMinutes !== null && (
             <Pill className="bg-peach text-[oklch(0.42_0.1_40)]">
               <Clock className="size-3.5" />

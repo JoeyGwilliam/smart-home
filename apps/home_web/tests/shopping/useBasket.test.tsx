@@ -40,7 +40,7 @@ test('shows the basket that the API answers with when a change is saved', async 
 test('sends one of the recipe with its ingredients when adding a recipe', async () => {
   const fetch = stubApi(() => Response.json({ lines: [], shopping_list: [] }))
   const hooks = await renderBasketHooks()
-  const chilli = { id: 'chilli', name: 'Chilli', ingredients: ['Beans', 'Rice'], instructions: null, timeMinutes: null, pictureId: null }
+  const chilli = { id: 'chilli', name: 'Chilli', ingredients: ['Beans', 'Rice'], instructions: null, timeMinutes: null, pictureId: null, category: 'other' as const }
 
   await act(() => hooks.current.actions.addRecipe(chilli))
 
