@@ -12,7 +12,7 @@ const SPREAD_NAMES: Record<PlacementSpread, string> = {
   none: 'Once, where it is placed',
   across: 'Repeated across the screen, like the grass',
   tile: 'Repeated all over the screen, like faint stars',
-  screen: 'Stretched over the whole screen, like the sky',
+  screen: 'Filling the whole screen, like the sky',
 }
 
 const MOTION_NAMES: Record<PlacementMotion, string> = {

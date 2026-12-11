@@ -56,7 +56,7 @@ export interface ScenePlacement {
   pixelSize: number
   /**
    * How the picture covers the screen: once ("none"), repeated along the width at its height ("across"), like the
-   * grass, repeated across and down ("tile"), like the rain, or stretched over all of it ("screen"), like the sky.
+   * grass, repeated across and down ("tile"), like the rain, or filling all of it ("screen"), like the sky.
    * Only a picture that isn't spread uses `x`; only one that is placed once or across uses `y`.
    */
   spread: PlacementSpread

@@ -50,7 +50,7 @@ export function SceneBackdrop({ look, layers, moonPhase, isStill = false, editab
     <div
       data-time-of-day={look.timeOfDay}
       data-weather={look.weather}
-      className={cn(isDark ? 'dark' : 'light', '@container overflow-hidden bg-background', className)}
+      className={cn(isDark ? 'dark' : 'light', '[container-type:size] overflow-hidden bg-background', className)}
       aria-hidden
     >
       {layers.map(({ id: layerId, design }) =>
@@ -121,16 +121,9 @@ function PlacedPicture({ placement, patternId, turn, moonPhase, isDimmed, isStil
 
   if (placement.spread === 'screen') {
     return (
-      <svg
-        data-placement-id={placementId}
-        viewBox={`0 0 ${sprite.rows[0].length} ${sprite.rows.length}`}
-        preserveAspectRatio="none"
-        shapeRendering="crispEdges"
-        className="absolute inset-0 size-full"
-        style={markingStyle}
-      >
-        <SpritePixels sprite={sprite} />
-      </svg>
+      <div data-placement-id={placementId} className="absolute inset-0 overflow-hidden" style={markingStyle}>
+        <ScreenFillingSprite sprite={sprite} />
+      </div>
     )
   }
   if (placement.spread === 'across' || placement.spread === 'tile') {
@@ -176,6 +169,38 @@ function PlacedPicture({ placement, patternId, turn, moonPhase, isDimmed, isStil
         <PixelSprite sprite={sprite} pixelSize={placement.pixelSize} />
       </div>
     </div>
+  )
+}
+
+/**
+ * Draws a sprite over the whole of the backdrop without distorting it. Its pixels stay square, a whole number of screen
+ * pixels across, and as small as still covers the backdrop, so what overhangs is cut off: equally from both sides, and
+ * from the top, so that the ground stays in view. A drawing of nothing but level bands, such as the sky, has no pixel
+ * shapes to distort, so it is stretched to fit instead, which keeps all of its bands in view on any screen.
+ */
+function ScreenFillingSprite({ sprite }: { sprite: Sprite }) {
+  const columns = sprite.rows[0].length
+  const rows = sprite.rows.length
+  const isBanded = sprite.rows.every((row) => row === row[0].repeat(columns))
+  // The cq units are fractions of the backdrop's own width and height, as it is a size container.
+  const pixelSize = `round(up, max(100cqw / ${columns}, 100cqh / ${rows}), 1px)`
+  const coveringStyle: CSSProperties = {
+    width: `calc(${pixelSize} * ${columns})`,
+    height: `calc(${pixelSize} * ${rows})`,
+    left: `round(calc((100cqw - ${pixelSize} * ${columns}) / 2), 1px)`,
+    bottom: 0,
+  }
+
+  return (
+    <svg
+      viewBox={`0 0 ${columns} ${rows}`}
+      preserveAspectRatio={isBanded ? 'none' : undefined}
+      shapeRendering="crispEdges"
+      className={cn('absolute max-w-none', isBanded && 'inset-0 size-full')}
+      style={isBanded ? undefined : coveringStyle}
+    >
+      <SpritePixels sprite={sprite} />
+    </svg>
   )
 }
 
