@@ -34,10 +34,13 @@ _DELIVERY_INSTRUCTIONS = """
 The household will accept delivery between {starts_at} and {ends_at}, and what Morrisons has in stock depends on the
 delivery slot, so book one before you choose any products. First call `list_delivery_slots` with not_before and not_after
 set to those times, then call `book_delivery_slot` for one of the slots it gives: the cheapest, and the earliest of those
-that cost the same. Only then search for and add products, and shop from what
-Morrisons shows once the slot is booked, treating what it shows as unavailable as unavailable. If no slot within those
-times can be booked, book nothing and add nothing to the trolley, and say so at the start of your summary, giving each
-item as nothing bought. Book only one slot, and only within those times. In your report, give the slot you booked.
+that cost the same. If booking fails, call `list_delivery_slots` again and try the next best slot, going on through
+every slot it gives, once each, until one is booked, unless the failure says that a person must log in again or add an
+address to the account, in which case stop trying and say so in your summary. Only then search for and add products, and shop from what
+Morrisons shows once the slot is booked, treating what it shows as unavailable as unavailable. If every slot within those
+times has failed, book nothing and add nothing to the trolley, and say so at the start of your summary, giving each
+item as nothing bought. Once a slot is booked, don't book another, and never book outside those times. In your report,
+give the slot you booked.
 """.strip().replace("\n", " ")
 
 _INSTRUCTIONS = """

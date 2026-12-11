@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Any
 from urllib.parse import quote_plus, urlsplit
 
-from playwright.async_api import Locator, Page, Request
+from playwright.async_api import Locator, Page, Request, Response
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from .morrisons_browser import DELIVERY_BUTTON, SHOP_URL, MorrisonsBrowser
@@ -44,6 +44,15 @@ _RESULTS_TIMEOUT_MILLISECONDS = 12_000
 
 _SLOTS_TIMEOUT_MILLISECONDS = 15_000
 _SLOT_CONFIRMATION_TIMEOUT_MILLISECONDS = 3_000
+_SLOT_RESERVATION_TIMEOUT_MILLISECONDS = 10_000
+
+# What the slots page says, instead of its grid, to a logged-in account whose delivery place is only a postcode.
+_ADDRESS_NOT_SAVED_TEXT = "Your address is not saved"
+
+# Booking a slot is a POST to this path, which Morrisons answers with this status, and a redirect of the page to its
+# login, when the login is only a "soft" one that was remembered, rather than a "hard" one from entering the password.
+_SLOT_RESERVATION_PATH = "/api/ecomslots/v1/slots/reservation"
+_UNAUTHORIZED_STATUS = 401
 
 # The slots page shows a week at a time, so this is how many weeks ahead slots are read from.
 _MAXIMUM_SLOT_PAGES = 3
@@ -278,8 +287,7 @@ class MorrisonsShop:
             if not slot.is_available:
                 raise MorrisonsError("That delivery slot is no longer available. Choose another from list_delivery_slots.")
 
-            await page.locator(f'[data-slot-index="{raw_slot.index}"]').click()
-            await self._confirm_slot_if_asked(page)
+            await self._choose_slot(page, raw_slot)
             await self._browser.save_state()
 
             # Read from the website again, rather than trusting the click, to know that the booking was kept.
@@ -373,6 +381,13 @@ class MorrisonsShop:
         try:
             await page.locator(SLOT_GRID_SELECTOR).wait_for(timeout=_SLOTS_TIMEOUT_MILLISECONDS)
         except PlaywrightTimeoutError as error:
+            if await page.get_by_text(_ADDRESS_NOT_SAVED_TEXT).count():
+                raise MorrisonsError(
+                    "Morrisons offers no delivery slots because the logged-in account has no saved delivery address, "
+                    "only a postcode. A person must add the delivery address to the account on the Morrisons website "
+                    "(Book a slot, then Add address). Nothing here changes an account's addresses. Don't try again "
+                    "until that is done."
+                ) from error
             raise MorrisonsError(
                 "The delivery slots page shows no slots. Morrisons may have none to offer for the delivery address, or "
                 "the website may have changed."
@@ -419,6 +434,28 @@ class MorrisonsShop:
             if not await self._show_next_days(page):
                 break
         return None
+
+    async def _choose_slot(self, page: Page, raw_slot: RawSlot) -> None:
+        """ Presses a slot's cell, and confirms it if the website asks to.
+
+        Raises:
+            MorrisonsError: If Morrisons refuses the booking because the login is too old to book with.
+        """
+        try:
+            async with page.expect_response(_is_slot_reservation, timeout=_SLOT_RESERVATION_TIMEOUT_MILLISECONDS) as reservation:
+                await page.locator(f'[data-slot-index="{raw_slot.index}"]').click()
+                await self._confirm_slot_if_asked(page)
+        except PlaywrightTimeoutError:
+            # No booking was seen being sent, so the caller finds out whether it was kept by reading the slots again.
+            return
+
+        if (await reservation.value).status == _UNAUTHORIZED_STATUS:
+            raise MorrisonsError(
+                "Morrisons refused to book the slot because the shop is only 'softly' logged in: it lets a remembered "
+                "login browse and fill a trolley, but wants the password entered again to book a delivery slot. "
+                "Booking will fail for every slot until a person logs in again with the Log in button on the shopping "
+                "list page. Don't try other slots."
+            )
 
     @staticmethod
     async def _confirm_slot_if_asked(page: Page) -> None:
@@ -559,6 +596,10 @@ class MorrisonsShop:
 
 def _is_trolley_update(response) -> bool:
     return response.request.method == "POST" and "/api/cart/v1/carts/active/apply-quantity" in response.url
+
+
+def _is_slot_reservation(response: Response) -> bool:
+    return response.request.method == "POST" and urlsplit(response.url).path == _SLOT_RESERVATION_PATH
 
 
 def _is_graphql_request(request: Request) -> bool:

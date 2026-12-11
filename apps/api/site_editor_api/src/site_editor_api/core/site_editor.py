@@ -1,6 +1,7 @@
 import json
 import os
 import threading
+import time
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import asdict
 from pathlib import Path
@@ -33,6 +34,8 @@ _ATTEMPTS_PER_MESSAGE = 2
 # The longest commit message that is made from the person's own words, when Claude doesn't provide one.
 _MAXIMUM_FALLBACK_SUBJECT_LENGTH = 72
 
+_REPLACE_ATTEMPTS = 20
+_REPLACE_RETRY_DELAY_SECONDS = 0.05
 _BUSY_STATES = (ChangeState.WORKING, ChangeState.BUILDING, ChangeState.SAVING)
 
 
@@ -279,7 +282,20 @@ class SiteEditor:
         # Written beside the file and then swapped in, so that a crash part of the way through can't leave half a file.
         unfinished_path = self._state_path.with_name(f"{self._state_path.name}.unfinished")
         unfinished_path.write_text(json.dumps(saved_state), encoding="utf-8")
-        os.replace(unfinished_path, self._state_path)
+        self._replace_file_despite_brief_locks(unfinished_path, self._state_path)
+
+    @staticmethod
+    def _replace_file_despite_brief_locks(source_path: Path, destination_path: Path) -> None:
+        # On Windows, replacing a file fails with "Access is denied" for a moment while anything else (a virus scanner,
+        # the search indexer, a request reading the state) has the destination open. The lock clears within
+        # milliseconds, so retrying is the right recovery; if it is still locked after the last attempt, the error is real.
+        for _ in range(_REPLACE_ATTEMPTS - 1):
+            try:
+                os.replace(source_path, destination_path)
+                return
+            except PermissionError:
+                time.sleep(_REPLACE_RETRY_DELAY_SECONDS)
+        os.replace(source_path, destination_path)
 
     def _load_state(self) -> None:
         if not self._state_path.exists():

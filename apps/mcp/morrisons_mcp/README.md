@@ -100,7 +100,15 @@ Everything that knows what the website's markup looks like is in `core/product_c
 
 ## Known limits
 
-- **Choosing a slot has not been tried against the live website.** Listing slots has: `MorrisonsShop` reads the grid at
+- **Booking a slot needs a fresh login.** Pressing a slot sends `POST /api/ecomslots/v1/slots/reservation`, which the
+  guard lets through. A login that is only remembered is a "soft" session, which Morrisons answers with a `401` saying
+  "HARD Session-Type is required", and then sends the page to its login. `MorrisonsShop.book_delivery_slot` reports that
+  plainly; the fix is for a person to log in again with the Log in button, which every booking needs until they do.
+- **A logged-in account needs a saved delivery address to have slots.** With only a postcode as its delivery place,
+  the slots page shows "Your address is not saved" instead of its grid, and the shop's delivery dialog says "No slots
+  available". The account's "Add address" button opens a postcode check that would save an address to the account,
+  which `ordering_guard.py` does not allow, so a person adds it on the Morrisons website once.
+- Listing slots works with a soft session: `MorrisonsShop` reads the grid at
   `/delivery/home/slots` (a column for each day, a row for each time, cells marked `selectable-slot`,
   `unavailable-slot` or `ordered-slot`), a week at a time, and the page gets its slots with a `POST` to
   `/api/ecomslots/v2/slots`, which the guard lets through with the rest of `/api/...slot...`. What happens when a cell is
