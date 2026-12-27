@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { ConfirmDeleteDialog } from '@/components/ConfirmDeleteDialog'
 import { Pill } from '@/components/Pill'
 import { Button } from '@/components/ui/button'
+import { describeBirthday } from '@/giftGiving/person'
 import { usePeople } from '@/giftGiving/usePeople'
 import { AddPersonDialog } from '@/pages/giftGiving/AddPersonDialog'
 import { PersonDialog } from '@/pages/giftGiving/PersonDialog'
@@ -57,7 +58,10 @@ export function GiftGivingPage() {
                 <span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary/60 text-xl font-bold text-primary-foreground" aria-hidden>
                   {person.name.charAt(0).toUpperCase()}
                 </span>
-                <span className="flex-1 text-xl font-semibold">{person.name}</span>
+                <span className="flex-1">
+                  <span className="block text-xl font-semibold">{person.name}</span>
+                  {person.birthday && <span className="block text-sm text-muted-foreground">{describeBirthday(person.birthday)}</span>}
+                </span>
                 <ChevronRight className="text-muted-foreground" aria-hidden />
               </button>
             </li>

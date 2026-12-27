@@ -30,3 +30,16 @@ test('adds a new person who is remembered', async () => {
 
   expect(JSON.parse(localStorage.getItem('gift-giving-people')!)).toContainEqual(expect.objectContaining({ name: 'Ben Smith' }))
 })
+
+test('shows a chosen birthday under the name in the list', async () => {
+  const user = userEvent.setup()
+  render(<GiftGivingPage />)
+
+  await user.click(screen.getByRole('button', { name: /Anna Bonomi/ }))
+  const dialog = screen.getByRole('dialog')
+  await user.selectOptions(within(dialog).getByLabelText('Birthday day'), '11')
+  await user.selectOptions(within(dialog).getByLabelText('Birthday month'), 'November')
+  await user.keyboard('{Escape}')
+
+  expect(screen.getByRole('button', { name: /Anna Bonomi/ })).toHaveTextContent('11th November')
+})

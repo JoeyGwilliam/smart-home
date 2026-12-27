@@ -3,7 +3,7 @@ import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import type { Person } from '@/giftGiving/person'
+import { describeBirthday, MONTH_NAMES, type Person } from '@/giftGiving/person'
 import { AddTextForm } from '@/pages/giftGiving/AddTextForm'
 import { InterestTile } from '@/pages/giftGiving/InterestTile'
 
@@ -52,6 +52,11 @@ export function PersonDialog({ person, onSave, onDelete, onClose }: PersonDialog
             ) : (
               <>
                 <section className="grid gap-3">
+                  <h3 className="text-lg font-bold">Birthday</h3>
+                  <BirthdayPicker person={person} onSave={onSave} />
+                </section>
+
+                <section className="grid gap-3">
                   <h3 className="text-lg font-bold">Likes</h3>
                   {person.likes.length === 0 && <p className="text-muted-foreground">Nothing yet.</p>}
                   <ul className="grid grid-cols-3 gap-3">
@@ -94,6 +99,56 @@ export function PersonDialog({ person, onSave, onDelete, onClose }: PersonDialog
         )}
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** Day and month choices for a birthday. The birthday is saved once both are chosen, and can be cleared. */
+function BirthdayPicker({ person, onSave }: { person: Person; onSave: (person: Person) => void }) {
+  const [day, setDay] = useState(person.birthday?.day ?? 0)
+  const [month, setMonth] = useState(person.birthday?.month ?? 0)
+  const choose = (newDay: number, newMonth: number) => {
+    setDay(newDay)
+    setMonth(newMonth)
+    if (newDay && newMonth) onSave({ ...person, birthday: { day: newDay, month: newMonth } })
+  }
+  const selectClass = 'h-11 rounded-full border border-input bg-field px-4'
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <select aria-label="Birthday day" value={day} onChange={(event) => choose(Number(event.target.value), month)} className={selectClass}>
+        <option value={0}>Day</option>
+        {Array.from({ length: 31 }, (_, index) => (
+          <option key={index + 1} value={index + 1}>
+            {index + 1}
+          </option>
+        ))}
+      </select>
+      <select aria-label="Birthday month" value={month} onChange={(event) => choose(day, Number(event.target.value))} className={selectClass}>
+        <option value={0}>Month</option>
+        {MONTH_NAMES.map((name, index) => (
+          <option key={name} value={index + 1}>
+            {name}
+          </option>
+        ))}
+      </select>
+      {person.birthday && (
+        <>
+          <span className="text-muted-foreground">{describeBirthday(person.birthday)}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="rounded-full font-bold"
+            onClick={() => {
+              setDay(0)
+              setMonth(0)
+              onSave({ ...person, birthday: undefined })
+            }}
+          >
+            Clear
+          </Button>
+        </>
+      )}
+    </div>
   )
 }
 
