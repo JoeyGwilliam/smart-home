@@ -3,6 +3,7 @@ import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 're
 
 import { CLAUDE_EFFORT_CHOICES, CLAUDE_MODEL_CHOICES, type ClaudeEffort, type ClaudeModel } from '@/claude/claudeSettings'
 import { ChoiceField } from '@/components/ChoiceField'
+import { PasswordGate } from '@/components/PasswordGate'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { CommitHistory } from '@/pages/siteEditor/CommitHistory'
@@ -14,12 +15,21 @@ import { useSiteEditor, type SiteEditor } from '@/siteEditor/useSiteEditor'
 // Served by the site editor API itself, so it still works when a change has broken this app (see nginx.conf).
 const RESCUE_PAGE_URL = '/api/site-editor/rescue'
 
+/** The site editor, hidden behind a password. */
+export function SiteEditorPage() {
+  return (
+    <PasswordGate pageName="Site editor">
+      <SiteEditorContent />
+    </PasswordGate>
+  )
+}
+
 /**
  * Changes this site by asking for what you want in words. Claude makes the change on the server, and the site is
  * rebuilt to show it, without saving it. From there it can be kept, discarded, or refined by carrying on the
  * conversation. Below is the history of the changes that were kept.
  */
-export function SiteEditorPage() {
+function SiteEditorContent() {
   const siteEditor = useSiteEditor()
   const { change, commits } = siteEditor
 

@@ -3,18 +3,18 @@ import { motion } from 'motion/react'
 import { useState } from 'react'
 
 import { ConfirmDeleteDialog } from '@/components/ConfirmDeleteDialog'
+import { PasswordGate } from '@/components/PasswordGate'
 import { Pill } from '@/components/Pill'
 import { Button } from '@/components/ui/button'
 import { describeBirthday } from '@/giftGiving/person'
 import { usePeople } from '@/giftGiving/usePeople'
 import { AddPersonDialog } from '@/pages/giftGiving/AddPersonDialog'
-import { PasswordGate } from '@/pages/giftGiving/PasswordGate'
 import { PersonDialog } from '@/pages/giftGiving/PersonDialog'
 
 /** The gift giving list, hidden behind a password. */
 export function GiftGivingPage() {
   return (
-    <PasswordGate>
+    <PasswordGate pageName="Gift giving">
       <GiftGivingList />
     </PasswordGate>
   )

@@ -3,10 +3,10 @@ import { useState, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { usePasswordLock } from '@/giftGiving/usePasswordLock'
+import { usePasswordLock } from '@/passwordLock/usePasswordLock'
 
-/** Shows `children` only once the right password is typed. Too many wrong tries lock it for an hour. */
-export function PasswordGate({ children }: { children: ReactNode }) {
+/** Shows `children` only once the right password is typed. Too many wrong tries lock it for an hour. `pageName` is shown in the heading. */
+export function PasswordGate({ pageName, children }: { pageName: string; children: ReactNode }) {
   const { isUnlocked, lockedUntil, tryPassword } = usePasswordLock()
   const [password, setPassword] = useState('')
   const [wasWrong, setWasWrong] = useState(false)
@@ -19,7 +19,7 @@ export function PasswordGate({ children }: { children: ReactNode }) {
         <span className="grid size-16 place-items-center rounded-full bg-primary/60 text-primary-foreground">
           <Lock className="size-8" />
         </span>
-        <h1 className="font-heading text-2xl font-semibold">Gift giving is locked</h1>
+        <h1 className="font-heading text-2xl font-semibold">{pageName} is locked</h1>
         {lockedUntil ? (
           <p role="alert" className="text-muted-foreground">
             Too many wrong tries. Try again at {lockedUntil.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.

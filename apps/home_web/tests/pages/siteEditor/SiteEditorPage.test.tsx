@@ -5,13 +5,15 @@ import userEvent from '@testing-library/user-event'
 import { SiteEditorPage } from '@/pages/siteEditor/SiteEditorPage'
 import { useSettings } from '@/settings/useSettings'
 
-function renderPage() {
+async function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={queryClient}>
       <SiteEditorPage />
     </QueryClientProvider>,
   )
+  await userEvent.type(screen.getByLabelText('Password'), '2307')
+  await userEvent.click(screen.getByRole('button', { name: 'Unlock' }))
 }
 
 /**
@@ -49,14 +51,14 @@ afterEach(() => {
 test('asks what to change when no change is being made', async () => {
   stubApi({ change: { state: 'idle', events: [], changed_files: [] } })
 
-  renderPage()
+  await renderPage()
 
   expect(await screen.findByPlaceholderText('What would you like to change?')).toBeEnabled()
 })
 
 test('sends the message and empties the box when a message is sent', async () => {
   const fetch = stubApi({ change: { state: 'idle', events: [], changed_files: [] } })
-  renderPage()
+  await renderPage()
 
   await userEvent.type(await screen.findByLabelText('Message'), 'Make the clock bigger')
   await userEvent.click(screen.getByRole('button', { name: 'Send' }))
@@ -68,7 +70,7 @@ test('sends the message and empties the box when a message is sent', async () =>
 
 test('sends the chosen model and effort when a message is sent', async () => {
   const fetch = stubApi({ change: { state: 'idle', events: [], changed_files: [] } })
-  renderPage()
+  await renderPage()
 
   await userEvent.selectOptions(await screen.findByLabelText('Model'), 'Sonnet')
   await userEvent.selectOptions(screen.getByLabelText('Effort'), 'Extra high')
@@ -81,7 +83,7 @@ test('sends the chosen model and effort when a message is sent', async () => {
 
 test('sends the message when Enter is pressed', async () => {
   const fetch = stubApi({ change: { state: 'idle', events: [], changed_files: [] } })
-  renderPage()
+  await renderPage()
 
   await userEvent.type(await screen.findByLabelText('Message'), 'Make the clock bigger{Enter}')
 
@@ -93,7 +95,7 @@ test('explains the refusal and keeps the text when a message is refused', async 
     change: { state: 'idle', events: [], changed_files: [] },
     actionResponse: () => Response.json({ detail: "The site's files have changes that weren't made here." }, { status: 409 }),
   })
-  renderPage()
+  await renderPage()
 
   await userEvent.type(await screen.findByLabelText('Message'), 'Make the clock bigger')
   await userEvent.click(screen.getByRole('button', { name: 'Send' }))
@@ -116,7 +118,7 @@ test('shows the conversation when Claude has made progress', async () => {
     },
   })
 
-  renderPage()
+  await renderPage()
 
   const conversation = within(await screen.findByRole('list', { name: 'Conversation' }))
   expect(conversation.getByText('Make the clock bigger')).toBeInTheDocument()
@@ -128,7 +130,7 @@ test('shows the conversation when Claude has made progress', async () => {
 test('says that Claude is working and disables the message box when Claude is working', async () => {
   stubApi({ change: { state: 'working', events: [{ kind: 'request', text: 'Make the clock bigger' }], changed_files: [] } })
 
-  renderPage()
+  await renderPage()
 
   expect(await screen.findByRole('status')).toHaveTextContent('Claude is working…')
   expect(screen.getByLabelText('Message')).toBeDisabled()
@@ -136,7 +138,7 @@ test('says that Claude is working and disables the message box when Claude is wo
 
 test('stops Claude when Stop is pressed', async () => {
   const fetch = stubApi({ change: { state: 'working', events: [{ kind: 'request', text: 'Make the clock bigger' }], changed_files: [] } })
-  renderPage()
+  await renderPage()
 
   await userEvent.click(await screen.findByRole('button', { name: 'Stop' }))
 
@@ -148,7 +150,7 @@ test('lists the changed files when a change is being reviewed', async () => {
     change: { state: 'reviewing', events: [{ kind: 'request', text: 'Make the clock bigger' }], changed_files: ['src/ClockCard.tsx'] },
   })
 
-  renderPage()
+  await renderPage()
 
   expect(await screen.findByText('1 changed file')).toBeInTheDocument()
   expect(screen.getByText('src/ClockCard.tsx')).toBeInTheDocument()
@@ -158,7 +160,7 @@ test('confirms the change when Keep it is pressed', async () => {
   const fetch = stubApi({
     change: { state: 'reviewing', events: [{ kind: 'request', text: 'Make the clock bigger' }], changed_files: ['src/ClockCard.tsx'] },
   })
-  renderPage()
+  await renderPage()
 
   await userEvent.click(await screen.findByRole('button', { name: 'Keep it' }))
 
@@ -169,7 +171,7 @@ test('discards the change when Discard it is pressed', async () => {
   const fetch = stubApi({
     change: { state: 'reviewing', events: [{ kind: 'request', text: 'Make the clock bigger' }], changed_files: ['src/ClockCard.tsx'] },
   })
-  renderPage()
+  await renderPage()
 
   await userEvent.click(await screen.findByRole('button', { name: 'Discard it' }))
 
@@ -185,7 +187,7 @@ test('offers to end the conversation but not to keep anything when Claude change
     },
   })
 
-  renderPage()
+  await renderPage()
 
   expect(await screen.findByRole('button', { name: 'End the conversation' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Keep it' })).not.toBeInTheDocument()
@@ -200,7 +202,7 @@ test('shows what went wrong when a step fails', async () => {
     },
   })
 
-  renderPage()
+  await renderPage()
 
   expect(await screen.findByRole('alert')).toHaveTextContent('The preview could not be built.')
 })
@@ -211,7 +213,7 @@ test('shows each saved change with the start of its hash when the site has histo
     commits: [{ hash: 'db5d509aa1b2c3', subject: 'remove redundant icon', author: 'Joey', committed_at: '2026-11-10T18:30:00Z' }],
   })
 
-  renderPage()
+  await renderPage()
 
   const history = within(await screen.findByRole('region', { name: 'History' }))
   expect(history.getByText('remove redundant icon')).toBeInTheDocument()
@@ -221,7 +223,7 @@ test('shows each saved change with the start of its hash when the site has histo
 test('explains the problem when the API cannot be reached', async () => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
 
-  renderPage()
+  await renderPage()
 
   expect(await screen.findByRole('region', { name: "Can't reach the site editor" })).toBeInTheDocument()
 })
@@ -229,7 +231,24 @@ test('explains the problem when the API cannot be reached', async () => {
 test('links to the rescue page when a change might have broken the site', async () => {
   stubApi({ change: { state: 'idle', events: [], changed_files: [] } })
 
-  renderPage()
+  await renderPage()
 
   expect(await screen.findByRole('link', { name: 'rescue page' })).toHaveAttribute('href', '/api/site-editor/rescue')
+})
+
+test('keeps the site editor hidden and never asks the server anything while the password is wrong', async () => {
+  const fetch = stubApi({ change: { state: 'idle', events: [], changed_files: [] } })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <SiteEditorPage />
+    </QueryClientProvider>,
+  )
+
+  await userEvent.type(screen.getByLabelText('Password'), '1111')
+  await userEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+
+  expect(screen.getByText("That isn't the password.")).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Site editor' })).not.toBeInTheDocument()
+  expect(fetch).not.toHaveBeenCalled()
 })
