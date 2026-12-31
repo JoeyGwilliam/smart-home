@@ -8,10 +8,20 @@ import { Button } from '@/components/ui/button'
 import { describeBirthday } from '@/giftGiving/person'
 import { usePeople } from '@/giftGiving/usePeople'
 import { AddPersonDialog } from '@/pages/giftGiving/AddPersonDialog'
+import { PasswordGate } from '@/pages/giftGiving/PasswordGate'
 import { PersonDialog } from '@/pages/giftGiving/PersonDialog'
 
-/** A scrollable list of friends and family. Choosing one opens what they like and dislike, and gift ideas. */
+/** The gift giving list, hidden behind a password. */
 export function GiftGivingPage() {
+  return (
+    <PasswordGate>
+      <GiftGivingList />
+    </PasswordGate>
+  )
+}
+
+/** A scrollable list of friends and family. Choosing one opens what they like and dislike, and gift ideas. */
+function GiftGivingList() {
   const { people, addPerson, savePerson, deletePerson } = usePeople()
   const [chosenPersonId, setChosenPersonId] = useState<string | null>(null)
   const [isAddingPerson, setIsAddingPerson] = useState(false)
